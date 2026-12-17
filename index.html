@@ -238,7 +238,8 @@ function kill(e){
  burst(e.x,e.y,e.c,e.boss?80:12);boom(e.x,e.y,e.boss?40:e.r);shake(e.boss?28:3);
  if(e.boss){S.hs=.6;S.wf=.7;for(let i=0;i<6;i++)boom(e.x+(Math.random()-.5)*120,e.y+(Math.random()-.5)*120,20);ring(e.x,e.y,400,'#fff',.8)}
  if(e.boss)IT.push({x:e.x,y:e.y-24,k:'chest'});
- if(e.boss||Math.random()<.005){const R=ri(),pool=R<5?[0,1,2,3]:[0,1,2,3,4,5];IT.push({x:e.x,y:e.y,k:pool[Math.random()*pool.length|0]})}
+ if(e.boss||Math.random()<.005){const R=ri();let pool=R<5?[0,1,2,3]:[0,1,2,3,4,5];if(e.boss)pool=pool.slice(1); // 보스 드롭엔 수리 키트 없음
+ IT.push({x:e.x,y:e.y,k:pool[Math.random()*pool.length|0]})}
  // 보스 경험치 = 다음 레벨까지 남은 양만큼 (정확히 1레벨업)
  const n=e.boss?12:1,bv=e.boss?Math.max(1,need()-P.xp)/12+.01:1;for(let i=0;i<n;i++)G.push({x:e.x+(Math.random()-.5)*e.r*2,y:e.y+(Math.random()-.5)*e.r*2,v:bv,b:e.boss});
  if(e.boss){S.boss=null;EB.length=0;
@@ -401,7 +402,7 @@ function openChest(){sfx('chest');
  const early=ri()<5,rr=Math.random(),n0=rr<.1?4:rr<.3?3:rr<.7?2:1,n=early?Math.min(2,n0):n0,res=[];
  const aic=i=>`<img src="assets/p_${AIC[i]}.png">`;
  for(let k=0;k<n;k++){const pool=[];ATK.forEach((a,i)=>{if(P.atk[i]>0&&P.atk[i]<MAXLV)pool.push(['a',i])});PAS.forEach((q,i)=>{if(P.pas[i]>0&&P.pas[i]<MAXLV)pool.push(['p',i])});
-  if(!pool.length){P.hp=P.mhp;res.push({ic:'❤',h:'보유 스킬이 모두 최대! HP 완전 회복'});break}
+  if(!pool.length){P.bomb++;res.push({ic:'💣',h:'보유 스킬이 모두 최대! 폭탄 +1'});break}
   const [t,i]=pool[Math.random()*pool.length|0];
   if(t=='a'){P.atk[i]++;res.push({ic:aic(i),h:`<span class="tag">공격</span>${ATK[i].n} Lv${P.atk[i]-1} → <span class="chg">${P.atk[i]}</span>${pips(P.atk[i]-1)}`})}
   else{P.pas[i]++;if(i==2){if(P.pas[2]%2)P.mhp++;P.hp=Math.min(P.mhp,P.hp+1)}res.push({ic:PIC[i],h:`<span class="tag" style="background:#a60">패시브</span>${PAS[i].n} Lv${P.pas[i]-1} → <span class="chg">${P.pas[i]}</span>${pips(P.pas[i]-1)}`})}}
