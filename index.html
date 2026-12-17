@@ -122,7 +122,10 @@ const BG=mk(W,H,x=>{x.translate(-W/2,-H/2);
 const fr=()=>(1+.08*P.pas[0])*(P.od>0?1.5:1)*SH().fr,dm=()=>(1+.08*P.pas[3])*SH().dmg,mag=()=>70*(1+.3*P.pas[4]),need=()=>Math.round(6+P.lv*2.5);
 // 라운드 번호 0(1-1) ~ 24(5-5): 난이도는 이 값에 비례해 서서히 오름
 // 25 이상 = 무한 모드: 체력이 훨씬 가파르게 오름
-const ri=()=>(S.st-1)*5+(S.rd-1),hm=()=>{const R=ri();return(1.3+R*.26)*(R>=25?1.6*Math.pow(1.12,R-25):1)};
+const ri=()=>(S.st-1)*5+(S.rd-1);
+// 난이도 지수 = 라운드×0.4 + 스킬 강화도×0.7 (공격·패시브 단계 합 + 진화 1개당 3) → 강해질수록 적도 강해짐
+const pw=()=>P.atk.reduce((a,b)=>a+b,0)+P.pas.reduce((a,b)=>a+b,0)+P.ev.reduce((a,b)=>a+b,0)*3-1,dif=()=>ri()*.4+pw()*.7;
+const hm=()=>{const R=ri();return(1+dif()*.2)*(R>=25?1.6*Math.pow(1.12,R-25):1)};
 const rname=()=>S.st>5?`∞ ${(S.st-6)*5+S.rd}`:S.st+'-'+S.rd;
 const aim=e=>Math.atan2(P.y-e.y,P.x-e.x);
 const msg=t=>{S.msg=t;S.msgT=2};
@@ -143,14 +146,14 @@ function boom(x,y,r){FX.push({k:'x',img:r>30?'fx_boom3':Math.random()<.5?'fx_boo
 const shake=v=>S.shake=Math.max(S.shake,v);
 
 function spawnEnemy(){
- const R=ri(),t=Math.random()<Math.min(.4,.1+R*.012)?2:Math.random()<Math.min(.55,.3+R*.03)?1:0;
- E.push({t,x:30+Math.random()*(W-60),y:-20,r:[12,10,16][t],hp:[20,14,55][t]*hm(),vy:[90,120,70][t],ph:Math.random()*6,fc:.5+Math.random(),c:['#e55','#d5e','#5ee'][t],age:0});
+ const R=dif(),t=Math.random()<Math.min(.4,.06+R*.012)?2:Math.random()<Math.min(.55,.2+R*.03)?1:0;
+ E.push({t,x:30+Math.random()*(W-60),y:-20,r:[12,10,16][t],hp:[20,14,55][t]*hm(),vy:[90,120,70][t]*Math.min(1.3,.7+R*.02),ph:Math.random()*6,fc:1+Math.random(),c:['#e55','#d5e','#5ee'][t],age:0});
 }
 function spawnBoss(){
  const last=S.rd==5,BK=last?['titan2','titan2','levia','levia','emperor'][(S.st-1)%5]:(S.st<5?'titan1':['titan2','levia','emperor'][S.rd%3]),
   BI={titan1:[36,1,'#f90'],titan2:[46,1,'#fa4'],levia:[48,.75,'#c6f'],emperor:[58,1,'#f44']}[BK];
  S.boss={boss:1,x:W/2,y:-80,img:BK,r:BI[0],sc:BI[1],c:BI[2],ph:0,fc:1,pat:0,pt:0,age:0,
-  mhp:(320+ri()*170)*(last?1.8:1)*(ri()>=25?1.6*Math.pow(1.12,ri()-25):1)};
+  mhp:(300+dif()*150)*(last?1.8:1)*(ri()>=25?1.6*Math.pow(1.12,ri()-25):1)};
  S.boss.hp=S.boss.mhp;E.push(S.boss);msg(last?'STAGE BOSS!':'WARNING - BOSS');
 }
 function bossUpdate(e,dt){
@@ -158,7 +161,7 @@ function bossUpdate(e,dt){
  e.x=W/2+Math.sin(e.age*.6)*140;
  if((e.pt+=dt)>4){e.pt=0;e.pat=(e.pat+1)%(S.rd==5?4:3)}
  if((e.fc-=dt)>0)return;
- const R=Math.min(ri(),40),s=125+R*4;
+ const R=Math.min(dif(),40),s=105+R*4;
  if(e.pat==0){const n=12+(R>>1);e.ph+=.2;for(let k=0;k<n;k++)eb(e.x,e.y,e.ph+k/n*PI2,s);e.fc=.75-R*.008}
  else if(e.pat==1){e.ph+=.25;const a=3+(R>>3);for(let k=0;k<a;k++)eb(e.x,e.y,e.ph+k/a*PI2,s*1.1,4,'#fd5');e.fc=.1-R*.0015}
  else if(e.pat==2){const n=5+((R/6)|0),a=aim(e);for(let k=0;k<n;k++)eb(e.x,e.y,a+(k-(n-1)/2)*.15,s*1.3,5,'#5df');e.fc=.65-R*.008}
@@ -218,17 +221,17 @@ function update(dt){
  // 라운드 진행
  if(S.clear>0){if((S.clear-=dt)<=0)nextRound()}
  else if(!S.boss){S.t+=dt;
-  if(S.t<22){if((S.spawn-=dt)<=0){S.spawn=Math.max(.2,.7-ri()*.02)/.7;spawnEnemy()}}else spawnBoss()}
+  if(S.t<22){if((S.spawn-=dt)<=0){S.spawn=Math.max(.2,.7-dif()*.015)/.7;spawnEnemy()}}else spawnBoss()}
  // 적
  for(const e of E){e.age+=dt;if(e.fl>0)e.fl-=dt;
   if(e.boss)bossUpdate(e,dt);
   else{
    if(e.t==2){if(e.y<140)e.y+=e.vy*dt;else if(e.age>7)e.y+=80*dt}
    else{e.y+=e.vy*dt;if(e.t==1)e.x+=Math.sin(e.ph+e.age*3)*120*dt}
-   if(e.y>0&&(e.fc-=dt)<=0){const R=Math.min(ri(),40),bs=150+R*4;
-    if(e.t==0){eb(e.x,e.y,aim(e),bs);e.fc=Math.max(.6,1.5-R*.035)}
-    else if(e.t==1){const k=1;for(let j=-k;j<=k;j++)eb(e.x,e.y,aim(e)+j*.22,bs);e.fc=Math.max(.7,1.8-R*.04)}
-    else{const n=10+(R/3|0),o=Math.random()*6;for(let j=0;j<n;j++)eb(e.x,e.y,o+j/n*PI2,bs*.8);e.fc=Math.max(.9,2-R*.04)}}}
+   if(e.y>0&&(e.fc-=dt)<=0){const R=Math.min(dif(),40),bs=120+R*4;
+    if(e.t==0){eb(e.x,e.y,aim(e),bs);e.fc=Math.max(.6,2.2-R*.04)}
+    else if(e.t==1){const k=R<4?0:1;for(let j=-k;j<=k;j++)eb(e.x,e.y,aim(e)+j*.22,bs);e.fc=Math.max(.7,2.5-R*.045)}
+    else{const n=8+(R/3|0),o=Math.random()*6;for(let j=0;j<n;j++)eb(e.x,e.y,o+j/n*PI2,bs*.8);e.fc=Math.max(.9,2.6-R*.045)}}}
   if(P.inv<=0&&S.state=='play'&&Math.hypot(e.x-P.x,e.y-P.y)<e.r+6)hurt();
  }
  // 오브 / 레이저 피해
@@ -315,29 +318,28 @@ function end(win){
  SV.coin+=coin;SV.runs++;const tk=SV.runs%5==0;if(tk)SV.tickets++;save();
  ov.innerHTML=`<h2>${S.inf?'무한 모드 종료':'GAME OVER'}</h2><p>도달: ${S.inf?'무한 모드 '+rname():S.st+'-'+S.rd} · Lv.${P.lv} · 처치 ${S.kills}</p>${S.inf?'<p style="color:#fd5">5-5 클리어 보너스 +300</p>':''}
   <p style="font-size:20px">Gold <b style="color:#fd5">+${coin}</b> (보유 ${SV.coin})</p>
-  <p>${tk?'<b style="color:#c8f">🎟 뽑기권 획득!</b>':`다음 뽑기권까지 ${5-SV.runs%5}판`}</p><button id="hb">격납고로</button>`;
+  <p>${tk?'<b style="color:#c8f">🎟 무료 유물 뽑기 1회 획득!</b>':`다음 무료 뽑기까지 ${5-SV.runs%5}판`}</p><button id="hb">격납고로</button>`;
  ov.style.display='flex';document.getElementById('hb').onclick=hangar;
 }
 // ===== 격납고: 기체 구매·선택 / 유물 장착 / 뽑기 =====
 function hangar(){
  if(S)S.state='menu';
- ov.innerHTML=`<h2>격납고</h2><p>Gold <b style="color:#fd5">${SV.coin}</b> · 뽑기권 <b style="color:#c8f">${SV.tickets}</b> <span class="hint">(300 Gold로 구매 또는 5판마다 1장 무료 · 다음 무료까지 ${5-SV.runs%5}판)</span></p>
+ ov.innerHTML=`<h2>격납고</h2><p>Gold <b style="color:#fd5">${SV.coin}</b> · 무료 뽑기 <b style="color:#c8f">${SV.tickets}</b> <span class="hint">(유물 뽑기 300 Gold · 5판마다 무료 1회 · 다음 무료까지 ${5-SV.runs%5}판)</span></p>
  <h3>기체</h3><div class="row">${SHIPS.map((s,i)=>{const own=SV.ships.includes(i);
   return`<div class="c sh ${SV.ship==i?'on':''}" data-s="${i}"><img src="assets/${s.img}.png"><b>${s.n}</b><small>${s.d}</small><i>${own?(SV.ship==i?'출격 기체':'선택'):(SV.coin>=s.cost?'구매 ':'🔒 ')+s.cost}</i></div>`}).join('')}</div>
  <h3>유물 (1개 장착 · 다시 누르면 해제)</h3><div class="row">${RELICS.map((r,i)=>SV.relics.includes(i)
   ?`<div class="c rl ${SV.relic==i?'on':''}" data-r="${i}"><b style="color:${r.c}">${r.n}</b><small>${r.d}</small></div>`
   :`<div class="c rl lock"><b>???</b><small>뽑기로 획득</small></div>`).join('')}</div>
- <div><button id="tb" ${SV.coin>=300?'':'disabled'}>뽑기권 구매 (300 Gold)</button> <button id="gb" ${SV.tickets?'':'disabled'}>유물 뽑기 (뽑기권 1)</button> <button id="sb">출격</button></div>
+ <div><button id="gb" ${SV.tickets||SV.coin>=300?'':'disabled'}>${SV.tickets?'유물 뽑기 (무료 1회 사용)':'유물 뽑기 (300 Gold)'}</button> <button id="sb">출격</button></div>
  <p class="hint">이동: 방향키/WASD·드래그 · Shift 저속 · X/Space 폭탄(모바일: 우측 상단) · 레벨업 1~4</p>`;
  ov.style.display='flex';
  ov.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{const i=+el.dataset.s;
   if(SV.ships.includes(i))SV.ship=i;else if(SV.coin>=SHIPS[i].cost){SV.coin-=SHIPS[i].cost;SV.ships.push(i);SV.ship=i}else return;save();hangar()});
  ov.querySelectorAll('[data-r]').forEach(el=>el.onclick=()=>{const i=+el.dataset.r;SV.relic=SV.relic==i?-1:i;save();hangar()});
  document.getElementById('gb').onclick=gacha;document.getElementById('sb').onclick=reset;
- document.getElementById('tb').onclick=()=>{if(SV.coin<300)return;SV.coin-=300;SV.tickets++;save();hangar()};
 }
 function gacha(){
- if(!SV.tickets)return;SV.tickets--;
+ if(SV.tickets)SV.tickets--;else if(SV.coin>=300)SV.coin-=300;else return;
  const left=RELICS.map((_,i)=>i).filter(i=>!SV.relics.includes(i));let t;
  if(left.length){const i=left[Math.random()*left.length|0],r=RELICS[i];SV.relics.push(i);if(SV.relic<0)SV.relic=i;
   t=`<b style="color:${r.c};font-size:24px">${r.n}</b><p>${r.d}</p>`}
