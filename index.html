@@ -82,7 +82,7 @@ const RELICS=[
  {n:'위상 실드',d:'실드가 없으면 20초마다 실드 1 충전',c:'#4ef'}];
 const SV_KEY='bh_save_v1';
 let SV;try{SV=JSON.parse(localStorage.getItem(SV_KEY))}catch(e){}
-SV=Object.assign({coin:0,ships:[0],ship:0,relics:[],relic:-1,runs:0,tickets:0,vol:{m:.7,s:.8,b:.5},ach:[],tk:0,tb:0,bst:1,blv:1,te:0},SV||{});if(SV.achV!==3){SV.achV=3;SV.ach=[]}
+SV=Object.assign({subs:{},sub:-1,coin:0,ships:[0],ship:0,relics:[],relic:-1,runs:0,tickets:0,vol:{m:.7,s:.8,b:.5},ach:[],tk:0,tb:0,bst:1,blv:1,te:0},SV||{});if(SV.achV!==3){SV.achV=3;SV.ach=[]}
 function checkAch(){const nw=[];if(S){S.newAch=S.newAch||[]}ACH.forEach((a,i)=>{if(!SV.ach.includes(i)&&SV[a.k]>=a.g){SV.ach.push(i);nw.push(i);if(S)S.newAch.push(i);if(S&&S.state!='menu')msg('🏆 업적: '+a.n+' — '+achUn(i)+' 해금!')}});if(nw.length)save();return nw}
 const save=()=>{try{localStorage.setItem(SV_KEY,JSON.stringify(SV))}catch(e){}};
 const SH=()=>SHIPS[SV.ship],RL=i=>SH().ab===i;
@@ -188,10 +188,37 @@ function pause(){if(!S||S.state!='play')return;S.state='pause';
 }
 function resume(){if(!S||S.state!='pause')return;ov.style.display='none';S.state='play';last=performance.now()}
 function mute(){SV.vol.m=SV.vol.m>0?0:.7;applyVol();save();if(S&&S.state=='play')msg(SV.vol.m?'소리 켬':'음소거')}
+// ===== 서브 기체 (뽑기 500 Gold, 중복 시 강화, 최대 Lv5) =====
+const SUBCOST=500,SUBMAX=5,spips=l=>`<span style="color:#fd5">${'★'.repeat(l)}</span><span style="color:#555">${'☆'.repeat(SUBMAX-l)}</span>`;
+const nearE=(x,y,r=1e9)=>{let t=null,bd=r;for(const e of E){const d=Math.hypot(e.x-x,e.y-y);if(e.hp>0&&e.y>0&&d<bd){bd=d;t=e}}return t};
+const SUBS=[
+ {n:'스파크 윙',d:'빠른 직선 연사',c:'#6cf',im:'ship0',h:0,f:(s,l,m)=>{s.cd=.5-l*.05;shot(s.x,s.y-8,0,-700,(6+l)*m,{c:'#6cf',sp:'fx_shot',ra:0,sz:24})}},
+ {n:'트윈 포드',d:'좌우 번갈아 쏘는 2연장포',c:'#fd5',im:'ship1',h:40,f:(s,l,m)=>{s.cd=.3-l*.025;s.a=s.a?0:1;const n=l>=3?2:1;for(let i=0;i<n;i++)shot(s.x+(s.a?-9:9)*(i?-1:1),s.y-6,0,-650,(5+l*.6)*m,{c:'#fd5',sp:'fx_rico',ra:0,sz:22})}},
+ {n:'호밍 비',d:'적을 쫓는 소형 유도탄',c:'#f84',im:'ship2',h:300,f:(s,l,m)=>{s.cd=.9-l*.08;const n=1+(l>>1);for(let i=0;i<n;i++)shot(s.x,s.y,(i-(n-1)/2)*140,-200,(7+l)*m,{home:1,nano:1,hs:380,r:4,c:'#f84',sp:'fx_msl',ra:0,sz:20})}},
+ {n:'회전 포탑',d:'빙글빙글 돌며 사방으로 탄을 뿌림',c:'#c8f',im:'ship0',h:250,f:(s,l,m)=>{s.cd=.13;s.a+=.35;const n=l>=4?4:3;for(let i=0;i<n;i++){const a=s.a+i*PI2/n;shot(s.x,s.y,Math.cos(a)*420,Math.sin(a)*420,(5+l)*m,{c:'#c8f',r:5})}}},
+ {n:'저격수',d:'가장 강한 적에게 관통 저격탄',c:'#fff',im:'ship2',h:180,f:(s,l,m)=>{let t=null;for(const e of E)if(e.hp>0&&e.y>0&&(!t||e.hp>t.hp))t=e;if(!t){s.cd=.2;return}s.cd=2.2-l*.2;const a=Math.atan2(t.y-s.y,t.x-s.x);shot(s.x,s.y,Math.cos(a)*1100,Math.sin(a)*1100,(30+l*8)*m,{pierce:3,r:5,c:'#fff',sp:'fx_shot2',ra:0,sz:38});ring(s.x,s.y,24,'#fff',.2)}},
+ {n:'샷건',d:'근거리 산탄 폭발',c:'#f55',im:'ship1',h:330,f:(s,l,m)=>{s.cd=1.1-l*.08;const n=3+l;for(let i=0;i<n;i++){const a=-Math.PI/2+(i-(n-1)/2)*.14+(Math.random()-.5)*.08;shot(s.x,s.y,Math.cos(a)*520,Math.sin(a)*520,(4+l*.5)*m,{c:'#f55',r:4,l:.55})}spark(s.x,s.y-8,'#f84',6,160)}},
+ {n:'레이저 드론',d:'위로 짧은 레이저 펄스',c:'#5df',im:'ship0',h:120,f:(s,l,m)=>{s.cd=1.6-l*.12;for(const e of E)if(e.hp>0&&e.y<s.y&&Math.abs(e.x-s.x)<12+e.r){e.hp-=(14+l*4)*m;e.fl=.1;spark(e.x,e.y,'#5df',4,180)}ZAP.push({rail:1,x1:s.x,y1:s.y,x2:s.x,y2:-20,l:.25})}},
+ {n:'폭격기',d:'닿으면 터지는 폭발탄',c:'#fa3',im:'ship1',h:0,f:(s,l,m)=>{s.cd=1.4-l*.1;shot(s.x,s.y,0,-320,(10+l*2)*m,{blast:40+l*8,r:7,c:'#fa3',sp:'fx_boom1',spin:1,sz:24})}},
+ {n:'실드 위성',d:'주위를 돌며 적탄을 막고 닿은 적에 피해',c:'#4ef',im:'ship2',h:60,orb:1,f:(s,l,m)=>{s.cd=99}},
+ {n:'번개 정령',d:'가까운 적들에게 연쇄 번개',c:'#ff6',im:'ship0',h:30,f:(s,l,m)=>{const t0=nearE(s.x,s.y,240);if(!t0){s.cd=.2;return}s.cd=1.3-l*.1;let px=s.x,py=s.y,hit=new Set();
+   for(let k=0;k<2+l;k++){const t=nearE(px,py,180);let tt=null,bd=180;for(const e of E){const d=Math.hypot(e.x-px,e.y-py);if(e.hp>0&&!hit.has(e)&&d<bd){bd=d;tt=e}}if(!tt)break;hit.add(tt);tt.hp-=(8+l*2)*m;tt.fl=.1;ZAP.push({x1:px,y1:py,x2:tt.x,y2:tt.y,l:.18,ev:1});px=tt.x;py=tt.y}sfx('zap')}}];
+const SUBIMG=[];function subImg(i){if(SUBIMG[i])return SUBIMG[i];const su=SUBS[i],im=IM[su.im];if(!ok(im))return null;const w=28,h=Math.round(w*im.height/im.width),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.filter=`hue-rotate(${su.h}deg) saturate(1.4)`;x.drawImage(im,0,0,w,h);return SUBIMG[i]=c}
+function subUpdate(dt,m){const s=P.sub;if(!s)return;const su=SUBS[s.id],l=s.lv;s.x+=(P.x+38-s.x)*Math.min(1,dt*5);s.y+=(P.y+16-s.y)*Math.min(1,dt*5);
+ if(su.orb){const n=2+(l>>1);s.a+=dt*3;for(let i=0;i<n;i++){const a=s.a+i/n*PI2,ox=P.x+Math.cos(a)*48,oy=P.y+Math.sin(a)*48;for(const b of EB)if(!b.dead&&Math.hypot(b.x-ox,b.y-oy)<10){b.dead=1;spark(b.x,b.y,'#4ef',2,100)}
+   for(const e of E)if(e.hp>0&&Math.hypot(e.x-ox,e.y-oy)<e.r+8){e.hp-=(10+l*3)*m*dt;e.fl=.05}}}
+ if((s.cd-=dt)<=0)su.f(s,l,m)}
+function subDraw(){const s=P.sub;if(!s||S.state=='over')return;const su=SUBS[s.id],im=subImg(s.id);ADD();dg(gl(su.c),s.x,s.y+6,14);NRM();if(im)g.drawImage(im,s.x-im.width/2,s.y-im.height/2);else circ(s.x,s.y,7,su.c);
+ if(su.orb){ADD();const n=2+(s.lv>>1);for(let i=0;i<n;i++){const a=s.a+i/n*PI2;dg(gl('#4ef'),P.x+Math.cos(a)*48,P.y+Math.sin(a)*48,14);circ(P.x+Math.cos(a)*48,P.y+Math.sin(a)*48,4,'#dff')}NRM()}}
+function subGacha(){const pool=SUBS.map((_,i)=>i).filter(i=>(SV.subs[i]||0)<SUBMAX);if(!pool.length||SV.coin<SUBCOST)return;SV.coin-=SUBCOST;
+ const i=pool[Math.random()*pool.length|0],nw=!SV.subs[i];SV.subs[i]=(SV.subs[i]||0)+1;if(SV.sub<0)SV.sub=i;save();const su=SUBS[i];
+ ov.innerHTML=`<div class="gacha" style="border-color:${su.c}"><h2 style="color:${su.c}">${nw?'NEW! ':''}${su.n}</h2><p>${su.d}</p><p>${nw?'서브 기체 획득!':'강화! Lv'+(SV.subs[i]-1)+' → <span class="chg">Lv'+SV.subs[i]+'</span>'} ${spips(SV.subs[i])}</p><button id="okb">확인</button></div>`;
+ ov.style.display='flex';document.getElementById('okb').onclick=hangar}
 function reset(){ZAP=[];HOLES=[];Object.assign(ATK[0],WP0[wp()]);
  P={x:W/2,y:H-100,hp:5,mhp:5,inv:0,lv:1,xp:0,atk:[1,0,0,0,0,0,0,0],ev:[0,0,0,0,0,0,0,0],pas:[0,0,0,0,0,0,0,0],cd:[0,0,0,0,0,0,0,0],regen:0,las:0,ang:0,
   sh:0,bomb:0,od:0,drone:0,dcd:0,dx:W/2,dy:H};
  S={warn:[],st:1,rd:1,t:0,boss:null,spawn:1,msg:'',msgT:0,clear:0,state:'play',shake:0,hs:0,hf:0,wf:0};
+ P.sub=SV.sub>=0&&SV.subs[SV.sub]?{id:SV.sub,lv:SV.subs[SV.sub],x:W/2+38,y:H-84,cd:1,a:0}:null;
  const sh=SH();P.hp=P.mhp=sh.hp;P.bomb+=sh.bomb||0;P.sh+=sh.sh||0;S.kills=0;S.rc=0;
  E=[];B=[];EB=[];G=[];FX=[];IT=[];msg('ROUND 1-1');ov.style.display='none';
 }
@@ -307,6 +334,7 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
   else{const n=WB.n4[l];for(let i=0;i<n;i++){const a=-Math.PI/2+(i-(n-1)/2)*.35+(Math.random()-.5)*.2;shot(P.x,P.y,Math.cos(a)*SPD.r[l],Math.sin(a)*SPD.r[l],WB.d4[l]*m,{r:4,bnc:WB.b4[l],c:'#6cf',sp:'sk_rico',ra:0,sz:40})}}}
  // 아이템 타이머 / 지원 드론
  if(P.od>0)P.od-=dt;
+ subUpdate(dt,m);
  if(P.drone>0){P.drone-=dt;P.dx+=(P.x-30-P.dx)*dt*6;P.dy+=(P.y+10-P.dy)*dt*6;
   if((P.dcd-=dt)<=0){let t=null,bd=1e9;for(const e of E){const d=Math.hypot(e.x-P.dx,e.y-P.dy);if(d<bd){bd=d;t=e}}
    if(t){P.dcd=.35;const a=Math.atan2(t.y-P.dy,t.x-P.dx);shot(P.dx,P.dy,Math.cos(a)*600,Math.sin(a)*600,10*m,{c:'#f55',sp:'fx_drone',ra:0,sz:30})}}}
@@ -367,6 +395,7 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
   b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.grow)b.r+=b.grow*dt;if(b.fire){b.vx*=.985;b.vy*=.985;b.r+=14*dt}
   if(b.bnc>0){let w=0;if(b.x<4||b.x>W-4){b.vx*=-1;b.x=Math.max(4,Math.min(W-4,b.x));w=1}if(b.y<4||b.y>H-4){b.vy*=-1;b.y=Math.max(4,Math.min(H-4,b.y));w=1}if(w){b.bnc--;b.last=null;spark(b.x,b.y,b.c,4,150)}}
   for(const e of E)if(e.hp>0&&b.last!==e&&!(b.hit&&b.hit.has(e))&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+b.r){
+   if(b.blast){for(const o of E)if(o!==e&&Math.hypot(o.x-b.x,o.y-b.y)<b.blast){o.hp-=b.d*.6;o.fl=.08}FX.push({k:'x',img:'fx_boom2',x:b.x,y:b.y,vx:0,vy:0,l:.35,ml:.35,sz:b.blast*2});ring(b.x,b.y,b.blast,'#fa3',.3)}
    e.hp-=b.d;e.fl=.08;spark(b.x,b.y,b.c,b.home?6:3);if(b.home&&!b.nano){ring(b.x,b.y,P.ev[1]?45:24,b.c,.25);FX.push({k:'x',img:P.ev[1]?'fx_boom2':'fx_boom1',x:b.x,y:b.y,vx:0,vy:0,l:.3,ml:.3,sz:P.ev[1]?64:38});if(e.boss)shake(2)}if(!e.boss)e.y-=2;
    if(b.bnc>0){b.bnc--;b.last=e;let t=null,bd=1e9;for(const o of E)if(o!==e&&o.hp>0){const d=Math.hypot(o.x-b.x,o.y-b.y);if(d<bd){bd=d;t=o}}const v=Math.hypot(b.vx,b.vy);if(t){const a=Math.atan2(t.y-b.y,t.x-b.x);b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v}else{b.vx*=-1;b.vy*=-1}ring(b.x,b.y,P.ev[4]?30:16,b.c,.2);b.l=Math.max(b.l,1.5);break}
    if(b.pierce>0){b.pierce--;(b.hit||(b.hit=new Set)).add(e)}else{b.dead=1;break}}}
@@ -478,6 +507,8 @@ function hangar(){
  ov.innerHTML=`<h2>격납고</h2><p>Gold <b style="color:#fd5">${SV.coin}</b></p>
  <h3>기체</h3><div class="row">${SHIPS.map((s,i)=>{const own=SV.ships.includes(i),ab=RELICS[s.ab];
   return`<div class="c sh ${SV.ship==i?'on':''}" data-s="${i}"><img src="assets/${s.img}.png"><b>${s.n}</b><small>${s.d}</small>${ab?`<small style="color:${ab.c}">★ ${ab.n}: ${ab.d}</small>`:''}<i>${own?(SV.ship==i?'출격 기체':'선택'):(SV.coin>=s.cost?'구매 ':'🔒 ')+s.cost+' Gold'}</i></div>`}).join('')}</div>
+ <h3>서브 기체 <small style="color:#aaa">(뽑기 ${SUBCOST} Gold · 중복 시 강화, 최대 Lv${SUBMAX} · 눌러서 장착)</small></h3><div class="row">${SUBS.map((u,i)=>{const l=SV.subs[i]||0;return l?`<div class="c sb ${SV.sub==i?'on':''}" data-u="${i}" style="width:136px;border-color:${u.c}"><b style="color:${u.c}">${u.n}</b> ${spips(l)}<small>${u.d}</small><i>${SV.sub==i?'장착 중':'장착'}</i></div>`:`<div class="c" style="width:136px;opacity:.45"><b>???</b><small>뽑기로 획득</small></div>`}).join('')}</div>
+ <div><button id="ug" ${SV.coin>=SUBCOST&&SUBS.some((_,i)=>(SV.subs[i]||0)<SUBMAX)?'':'disabled'}>서브 기체 뽑기 (${SUBCOST} Gold)</button></div>
  <h3>업적 (달성 시 새 스킬 해금)</h3><div style="font-size:13px;line-height:1.7;text-align:left">${ACH.map((a,i)=>{const d=SV.ach.includes(i);return`<div style="color:${d?'#7f7':'#aaa'}">${d?'🏆':'🔒'} <b>${a.n}</b> · ${a.d} (${Math.min(SV[a.k],a.g)}/${a.g}) → ${achUn(i)}</div>`}).join('')}</div>
  <div><button id="sb">출격</button></div>
  <p class="hint">이동: 방향키/WASD·드래그 · Shift 저속 · X/Space 폭탄(모바일: 우측 상단) · 레벨업 1~4</p>`;
@@ -485,6 +516,8 @@ function hangar(){
  ov.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{const i=+el.dataset.s;
   if(SV.ships.includes(i))SV.ship=i;else if(SV.coin>=SHIPS[i].cost){SV.coin-=SHIPS[i].cost;SV.ships.push(i);SV.ship=i}else return;save();hangar()});
  document.getElementById('sb').onclick=()=>{audioInit();reset();bgm(1)};
+ document.getElementById('ug').onclick=subGacha;
+ ov.querySelectorAll('[data-u]').forEach(el=>el.onclick=()=>{const i=+el.dataset.u;SV.sub=SV.sub==i?-1:i;save();hangar()});
 }
 
 // 렌더링
@@ -549,6 +582,7 @@ function draw(){
   const I=ITEMS[it.k],b=1+Math.sin(T*6)*.15;dg(gl(I.c),it.x,it.y,20*b);if(I.img&&ok(IM[I.img])){spr(I.img,it.x,it.y,0,30*b);continue}NRM();
   g.fillStyle='#3a2410';g.strokeStyle='#e8b450';g.lineWidth=2;g.beginPath();g.arc(it.x,it.y,10,0,PI2);g.fill();g.stroke();
   g.fillStyle=I.c;g.font='bold 12px Malgun Gothic';g.textAlign='center';g.fillText(I.s,it.x,it.y+4);ADD()}
+ subDraw();ADD();
  if(P.drone>0&&S.state!='over'){dg(gl('#fd5'),P.dx,P.dy,12);NRM();g.save();g.translate(P.dx,P.dy);g.rotate(T*8);g.drawImage(SP.H,-8,-8,16,16);g.restore();circ(P.dx,P.dy,3,'#7fe7ff');ADD()}
  // 특수 공격 범위
  g.save();g.globalCompositeOperation='source-over';for(const w of S.warn){const on=w.t<=0;
