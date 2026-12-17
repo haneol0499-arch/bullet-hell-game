@@ -64,7 +64,7 @@ input[type=text]{flex:1;min-width:200px;background:#0b0d14;color:var(--ink);bord
   <section class="card">
    <div id="ytBox"><div class="none">영상 없음 (파일·일반 URL)</div></div>
    <div class="tp"><button id="pp" disabled>▶</button><span class="time" id="tm">0:00 / 0:00</span><input type="range" id="seek" min="0" max="1000" value="0"></div>
-   <div class="row hint" style="margin-top:6px"><span>Space 재생/멈춤 · ←→ 5초 이동</span><label style="margin-left:auto">♭ 표기 <input type="checkbox" id="flat"></label></div>
+   <div class="row hint" style="margin-top:6px"><span>Space 재생/멈춤 · ←→ 5초 이동</span><label style="margin-left:auto">🥢 메트로놈 <input type="checkbox" id="metro"></label><label>♭ 표기 <input type="checkbox" id="flat"></label></div>
   </section>
   <section class="card">
    <h3>악기 트랙 <small>M 음소거 · S 이 악기만 듣기 · 막대를 누르면 그 위치로 이동</small></h3>
@@ -84,7 +84,7 @@ input[type=text]{flex:1;min-width:200px;background:#0b0d14;color:var(--ink);bord
  </section>
 
  <section class="card">
-  <h3>코드 악보 <small>한 칸 = 한 마디(4박) · 눌러서 이동</small><button class="sec" id="copy" style="margin-left:auto;padding:5px 12px;font-size:.8rem">텍스트 복사</button></h3>
+  <h3>코드 악보 <small id="chartHint">한 칸 = 한 마디 · 눌러서 이동</small><button class="sec" id="copy" style="margin-left:auto;padding:5px 12px;font-size:.8rem">텍스트 복사</button></h3>
   <div class="bars" id="chart"></div>
  </section>
  <div class="hint" style="margin-top:12px">※ 자동 분석 결과라 틀릴 수 있어요(특히 박자표는 4/4로 가정). 음원은 이 PC 안에서만 처리돼요. 유튜브 음원은 개인 공부·연습용으로만 써 주세요.</div>
@@ -135,7 +135,14 @@ async function loadStems(){
 function stopSrc(){SRC.forEach(s=>{try{s.stop()}catch(e){}});SRC=[]}
 function play(at=now()){if(AC.state=='suspended')AC.resume();stopSrc();
  for(const k of R.stems){const s=AC.createBufferSource();s.buffer=BUF[k];s.connect(GAIN[k]);s.start(0,Math.max(0,at));SRC.push(s)}
- t0=AC.currentTime-at;playing=true;$('pp').textContent='⏸';ytDo('play',at)}
+ t0=AC.currentTime-at;playing=true;metroReset(at);$('pp').textContent='⏸';ytDo('play',at)}
+let METRO=false,mIdx=0;
+$('metro').onchange=e=>{METRO=e.target.checked;if(R)metroReset(now())};
+function metroReset(at){const i=beatAt(at);mIdx=R.beats[i]<at-.01?i+1:i}
+function click(when,down){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=down?1700:1050;
+ g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(down?.55:.3,when+.002);g.gain.exponentialRampToValueAtTime(.001,when+.06);o.connect(g);g.connect(AC.destination);o.start(when);o.stop(when+.08)}
+function metroTick(){if(!playing||!METRO)return;const t=now();
+ while(mIdx<R.beats.length&&R.beats[mIdx]<t+.25){const b=R.beats[mIdx];if(b>=t-.02){const bi=barOf(mIdx);click(t0+b,BARS[bi]&&BARS[bi][0]==mIdx)}mIdx++}}
 function pause(){off=now();stopSrc();playing=false;$('pp').textContent='▶';ytDo('pause',off)}
 function seek(t){t=Math.max(0,Math.min(R.duration-.05,t));if(playing)play(t);else{off=t;ytDo('seek',t)}}
 function applyGain(){const any=R.stems.some(k=>SOLO[k]);for(const k of R.stems)GAIN[k]&&(GAIN[k].gain.value=(VOL[k]??1)*(any?(SOLO[k]?1:0):(MUTE[k]?0:1)))}
@@ -163,11 +170,27 @@ async function open(res){if(playing)pause();R=res;off=0;VR=BR=null;lastBar=-2;VO
  $('res').hidden=false;$('ttl').textContent=R.title;
  const flatKeys=R.key[1]=='major'?[5,10,3,8,1,6]:[2,7,0,5,10,3];$('flat').checked=flatKeys.includes(R.key[0]);
  // 마디 나누기: phase 앞 박들은 못갖춘마디
- BARS=[];let i=0;if(R.phase>0){BARS.push([0,R.phase]);i=R.phase}for(;i<R.beats.length;i+=4)BARS.push([i,Math.min(i+4,R.beats.length)]);
+ makeBars();
  badges();stemsUI();chart();drumGrid(-1);ytOpen(R.youtube);recent();
  history.replaceState(null,'','#'+R.id);await loadStems()}
-function badges(){const k=R.key;
- $('badges').innerHTML=`<span class="badge">조성 <b>${pcn(k[0])} ${k[1]=='major'?'장조':'단조'}</b></span><span class="badge">템포 <b>${Math.round(R.tempo)} BPM</b></span><span class="badge">박자 <b>4/4</b></span><span class="badge">마디 <b>${BARS.length}</b></span><span class="badge">길이 <b>${fmt(R.duration)}</b></span>`}
+const MFAM={'2/4':[2,4],'3/4':[3,4],'4/4':[4,4],'6/8':[2,3],'9/8':[3,3],'12/8':[4,3]};
+const MT=()=>R.meter||{M:4,sub:4,name:'4/4'};
+function makeBars(){const M=MT().M;BARS=[];let i=0;if(R.phase>0){BARS.push([0,R.phase]);i=R.phase}for(;i<R.beats.length;i+=M)BARS.push([i,Math.min(i+M,R.beats.length)]);
+ $('chartHint').textContent=`한 칸 = 한 마디(${MT().name}, ${M}박) · 눌러서 이동`}
+const tempoTxt=(bpm,m=MT())=>m.sub==3?`♩. = ${Math.round(bpm)}`:`♩ = ${Math.round(bpm)}`;
+function badges(){const k=R.key,m=MT();
+ $('badges').innerHTML=`<span class="badge">조성 <b>${pcn(k[0])} ${k[1]=='major'?'장조':'단조'}</b></span>
+ <span class="badge">박자 <select id="msel" style="background:#0b0d14;color:var(--acc);border:1px solid var(--line);border-radius:6px;font:inherit;font-weight:700">${Object.keys(MFAM).map(n=>`<option ${n==m.name?'selected':''}>${n}</option>`).join('')}<option value="auto">자동 감지로</option></select> <small style="color:var(--mute)">${m.forced?'직접 지정':'자동 감지'}</small></span>
+ <span class="badge">템포 <b>${tempoTxt(R.tempo)} BPM</b>${m.sub==3?` <small style="color:var(--mute)">(8분음표 ${Math.round(R.tempo*3)})</small>`:''}</span>
+ <span class="badge">지금 <b id="lbpm">–</b></span><span class="badge">마디 <b>${BARS.length}</b></span><span class="badge">길이 <b>${fmt(R.duration)}</b></span>`;
+ $('msel').onchange=e=>setMeter(e.target.value)}
+async function setMeter(v){const m=MT();
+ if(v!='auto'&&MFAM[v][1]==m.sub&&R.acc){   // 같은 계열(x/4끼리, x/8끼리)은 바로 다시 묶기
+  const M=MFAM[v][0],sc=[...Array(M)].map((_,p)=>{let a=0,n=0;for(let i=p;i<R.acc.length;i+=M){a+=R.acc[i];n++}return a/n});
+  R.meter={...m,M,name:v,forced:v};R.phase=sc.indexOf(Math.max(...sc));makeBars();badges();chart();lastBar=-2;return}
+ // 박 단위가 바뀌면(예: 3/4 ↔ 6/8) 서버에서 다시 분석
+ if(playing)pause();const fd=new FormData();fd.append('meter',v);
+ try{await api(`/api/jobs/${R.id}/meter`,{method:'POST',body:fd});watch(R.id)}catch(e){alert('다시 분석 실패: '+e.message)}}
 $('flat').onchange=()=>{if(R){badges();chart();lastBar=-2}};
 
 function stemsUI(){
@@ -193,18 +216,20 @@ function chart(){
   return`<div class="mb" data-j="${j}"><div class="n">${j+1}${j==0&&R.phase>0?' (못갖춘)':''} · ${fmt(R.beats[b[0]])}</div><div class="cs">${cells}</div></div>`}).join('');
  $('chart').querySelectorAll('.mb').forEach(el=>el.onclick=()=>seek(R.beats[BARS[el.dataset.j][0]]))}
 $('copy').onclick=()=>{let s='',line=[];BARS.forEach((b,j)=>{const n=barChords(b).map(chn);const u=n.filter((x,i)=>!i||x!=n[i-1]);line.push(' '+u.join(' ')+' ');if(line.length==4||j==BARS.length-1){s+='|'+line.join('|')+'|\n';line=[]}});
- navigator.clipboard.writeText(`${R.title}\n조성 ${pcn(R.key[0])} ${R.key[1]=='major'?'장조':'단조'} · ${Math.round(R.tempo)} BPM\n\n`+s);$('copy').textContent='복사됨 ✔';setTimeout(()=>$('copy').textContent='텍스트 복사',1500)};
+ navigator.clipboard.writeText(`${R.title}\n조성 ${pcn(R.key[0])} ${R.key[1]=='major'?'장조':'단조'} · 박자 ${MT().name} · ${tempoTxt(R.tempo)} BPM\n\n`+s);$('copy').textContent='복사됨 ✔';setTimeout(()=>$('copy').textContent='텍스트 복사',1500)};
 const beatAt=t=>{const b=R.beats;let lo=0,hi=b.length-1;if(t<b[0])return 0;while(lo<hi){const m=(lo+hi+1)>>1;if(b[m]<=t)lo=m;else hi=m-1}return lo};
 const barOf=i=>BARS.findIndex(b=>i>=b[0]&&i<b[1]);
 
 // ================= 드럼 패턴 (현재 마디 16칸) =================
 const DK=[['hat','하이햇'],['snare','스네어'],['kick','킥']];
-function drumGrid(j){const b=BARS[j],cells={};
- if(b)for(const h of R.drums)if(h.i>=b[0]&&h.i<b[1])cells[h.k+(h.i-b[0])*4+h.s]=h.v;
- const off4=b?4-(b[1]-b[0]):0; // 못갖춘마디는 뒤로 맞춤
- let s='<div class="lab"></div>'+Array.from({length:16},(_,i)=>`<div class="h ${i%4==0&&i?'b4':''}">${i%4==0?(i/4+1):''}</div>`).join('');
- for(const [k,n] of DK){s+=`<div class="lab">${n}</div>`;for(let i=0;i<16;i++){const v=cells[k+(i-off4*4)];s+=`<div class="${i%4==0&&i?'b4':''}" style="${v!=null?`background:${STEM.drums[2]};opacity:${.35+v*.65}`:i%4==0?'background:#151a28':''}"></div>`}}
- $('dg').innerHTML=s;$('dbar').textContent=b?`${j+1}번째 마디 · 16분음표 격자`:'재생하면 현재 마디가 표시돼요'}
+function drumGrid(j){const b=BARS[j],cells={},{M,sub}=MT(),N=M*sub;
+ if(b)for(const h of R.drums)if(h.i>=b[0]&&h.i<b[1])cells[h.k+((h.i-b[0])*sub+h.s)]=h.v;
+ const offB=b&&j==0&&R.phase>0?M-(b[1]-b[0]):0; // 못갖춘마디는 뒤로 맞춤
+ $('dg').style.gridTemplateColumns=`70px repeat(${N},1fr)`;
+ const lab=i=>sub==3?`<b style="color:${i%3?'#8c95aa':'#eef0f6'}">${i+1}</b>`:(i%4?['','e','&','a'][i%4]:`<b style="color:#eef0f6">${i/4+1}</b>`);
+ let s='<div class="lab"></div>'+Array.from({length:N},(_,i)=>`<div class="h ${i%sub==0&&i?'b4':''}">${lab(i)}</div>`).join('');
+ for(const [k,n] of DK){s+=`<div class="lab">${n}</div>`;for(let i=0;i<N;i++){const v=cells[k+(i-offB*sub)];s+=`<div class="${i%sub==0&&i?'b4':''}" style="${v!=null?`background:${STEM.drums[2]};opacity:${.35+v*.65}`:i%sub==0?'background:#151a28':''}"></div>`}}
+ $('dg').innerHTML=s;$('dbar').textContent=b?`${j+1}번째 마디 · ${MT().name} · ${sub==3?'8분음표(박당 3칸)':'16분음표(박당 4칸)'} 격자`:'재생하면 현재 마디가 표시돼요'}
 
 // ================= 분해 보기 (타임라인) =================
 const tl=$('tl');
@@ -226,7 +251,7 @@ function drawTL(t){const dpr=devicePixelRatio||1,{L,H}=lanes();tl.style.height=H
  const b0=Math.max(0,beatAt(left)-1),b1=Math.min(R.beats.length-1,beatAt(left+v)+1);
  for(let i=b0;i<=b1;i++){const x=X(R.beats[i]),bar=barOf(i),down=BARS[bar]&&BARS[bar][0]==i;
   g.fillStyle=down?'#3a4258':'#1c2131';g.fillRect(x,0,down?2:1,H);
-  for(let s=1;s<4&&v<=10;s++){const nx=i+1<R.beats.length?R.beats[i+1]:R.beats[i]+.5,xx=X(R.beats[i]+(nx-R.beats[i])*s/4);g.fillStyle='#151927';g.fillRect(xx,L.find(l=>l.k=='drums').y,1,78)}
+  for(let s=1,SB=MT().sub;s<SB&&v<=10;s++){const nx=i+1<R.beats.length?R.beats[i+1]:R.beats[i]+.5,xx=X(R.beats[i]+(nx-R.beats[i])*s/SB);g.fillStyle='#151927';g.fillRect(xx,L.find(l=>l.k=='drums').y,1,78)}
   if(down){g.fillStyle='#6b7590';g.font='10px Malgun Gothic';g.fillText(bar+1,x+3,10)}}
  for(const l of L){const y=l.y,dim=l.stem&&!audible(l.stem);g.globalAlpha=dim?.3:1;
   if(l.k=='chord'){for(let i=b0;i<=b1;i++){const c=R.chords[i],p=R.chords[i-1];const bar=barOf(i),down=BARS[bar]&&BARS[bar][0]==i;
@@ -259,7 +284,8 @@ function frame(){requestAnimationFrame(frame);if(!R||!AC)return;let t=now();
  $('tm').textContent=fmt(t)+' / '+fmt(R.duration);if(!dragging)$('seek').value=t/R.duration*1000;
  const j=barOf(beatAt(t));if(j!=lastBar){lastBar=j;drumGrid(j);
   $('chart').querySelectorAll('.mb.now').forEach(e=>e.classList.remove('now'));const el=$('chart').children[j];if(el){el.classList.add('now');if(playing){const r=el.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight){}}}}
- drawTL(t);drawStems(t);ytSync()}
+ drawTL(t);drawStems(t);ytSync();metroTick();liveBpm(t)}
+let lbT=0;function liveBpm(t){if(performance.now()-lbT<400)return;lbT=performance.now();const el=$('lbpm');if(!el)return;const i=beatAt(t),b=R.beats,d=[];for(let k=Math.max(1,i-3);k<=Math.min(b.length-1,i+4);k++)d.push(b[k]-b[k-1]);d.sort((a,c)=>a-c);const md=d[d.length>>1];if(md)el.textContent=tempoTxt(60/md)}
 requestAnimationFrame(frame);
 addEventListener('resize',()=>$('stems').querySelectorAll('canvas').forEach(c=>c._bg=null));
 recent();if(location.hash.length>1)watch(location.hash.slice(1));
