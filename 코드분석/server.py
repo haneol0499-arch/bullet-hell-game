@@ -167,85 +167,86 @@ def analyze(jid, stems, sr0, force=None):
         head = np.arange(bt[0] - per, -per * .5, -per)[::-1]; head = head[head >= 0]
         return np.concatenate([head, bt, np.arange(bt[-1] + per, dur, per)]), per
 
-    def subdiv(bt):                                # 한 박 안에서 소리가 나는 위치: 1/3·2/3 vs 1/2·1/4
-        m = {}
-        for f in (.25, 1 / 3, .5, 2 / 3, .75):
-            m[f] = np.mean([at(omix, DH, bt[i] + f * (bt[i + 1] - bt[i]), 1) for i in range(len(bt) - 1)])
-        return (m[1 / 3] + m[2 / 3]) / 2, m[.5], (m[.25] + m[.75]) / 2
-
     def feats(bt, sub):                            # 박마다 화음 + 드럼 패턴
         nb = len(bt); per = float(np.median(np.diff(bt)))
         bounds = librosa.time_to_frames(np.append(bt, bt[-1] + per), sr=SR, hop_length=HOP)
         C = librosa.util.sync(Cfr, bounds, aggregate=np.median)[:, 1:nb + 1]
         Cn = C / (np.linalg.norm(C, axis=0, keepdims=True) + 1e-9)
-        P = np.zeros((nb, 3 * sub))
-        for i in range(nb):
-            d = (bt[i + 1] - bt[i]) if i + 1 < nb else per
-            for j in range(sub):
-                for b, k in enumerate(BANDS):
-                    P[i, b * sub + j] = at(ENV[k][0], DH, bt[i] + j * d / sub, 2)
-        Pn = P / (np.linalg.norm(P, axis=1, keepdims=True) + 1e-9)
+        kick = np.array([at(ENV['kick'][0], DH, t, 2) for t in bt])
         nov = np.r_[0, 1 - (Cn[:, 1:] * Cn[:, :-1]).sum(0)]
-        acc = z(P[:, 0]) + z(nov)                  # 킥 + 화음 바뀜 = 마디 첫 박 후보
-        return {'bt': bt, 'bounds': bounds, 'C': C, 'Cn': Cn, 'Pn': Pn, 'acc': acc}
+        return {'bounds': bounds, 'C': C, 'Cn': Cn, 'acc': z(kick) + z(nov)}
 
-    def sim(F, L):                                 # L박 떨어진 박끼리 얼마나 닮았나
-        n = F['Cn'].shape[1]
-        if L >= n - 4:
-            return 0.
-        return float((F['Cn'][:, :-L] * F['Cn'][:, L:]).sum(0).mean() + (F['Pn'][:-L] * F['Pn'][L:]).sum(1).mean())
+    def contrast(acc, L):                          # L칸마다 강세가 얼마나 뚜렷하게 반복되나
+        sc = [acc[p::L].mean() for p in range(L)]; p = int(np.argmax(sc)); return p, sc[p] - acc.mean()
 
-    def phase_of(acc, M):
-        sc = [acc[p::M].mean() for p in range(M)]; p = int(np.argmax(sc)); return p, sc[p] - acc.mean()
-
-    # ---- 박 찾기
-    tempo0, bf = librosa.beat.beat_track(onset_envelope=oenv, sr=SR, hop_length=HOP, units='frames')
-    tempo0 = float(np.atleast_1d(tempo0)[0]) or 120.0
-    bt0 = librosa.frames_to_time(bf, sr=SR, hop_length=HOP)
-    if len(bt0) < 8:
-        bt0 = np.arange(0, dur, 60 / tempo0)
-    tri, half, quar = subdiv(bt0)
-    compound = tri > 1.25 * max(half, quar)
-    tp0 = 60 / float(np.median(np.diff(bt0)))
-    bt, info = bt0, {}
-
-    def regroup3():                                # 8분음표를 박으로 잡았을 때 → 3개씩 묶어 점4분음표 박으로
-        F = feats(fill(bt0)[0], 4); p, _ = phase_of(F['acc'], 3)
-        k = int(np.argmin(np.abs(bt0 - F['bt'][p])))
-        return bt0[k % 3::3]
-
-    if force in METERS:
-        M, sub = METERS[force]
-        if sub == 3 and not compound:
-            bt = regroup3()
-        info['forced'] = force
-    elif compound:
-        sub = 3; F = feats(fill(bt0)[0], 3)
-        s2, s3, s4 = sim(F, 2) + sim(F, 4), sim(F, 3) + sim(F, 6), sim(F, 4) + sim(F, 8)
-        if s3 > s2 + .15:
-            M = 3
-        else:
-            M = 4 if (s4 - s2 > .08 or tp0 < 80) else 2
-        info['scores'] = {'2': round(s2, 3), '3': round(s3, 3), '4': round(s4, 3)}
+    # ---- 1) 가장 촘촘한 규칙 박(보통 8분음표) 찾기
+    ac = librosa.autocorrelate(omix - omix.mean(), max_size=int(2.0 * SR / DH)); ac = ac / (ac[0] + 1e-9)
+    lag = np.arange(len(ac)) * DH / SR
+    pk = [i for i in range(2, len(ac) - 1) if ac[i] > ac[i - 1] and ac[i] >= ac[i + 1] and ac[i] > 0]
+    best = lambda lo, hi: max([i for i in pk if lo <= lag[i] <= hi], key=lambda i: ac[i], default=None)
+    top = max(pk, key=lambda i: ac[i], default=None); i8 = best(.15, .45)
+    if i8 is None or (top is not None and ac[i8] < .3 * ac[top]):
+        ib = best(.3, .9); tau = lag[ib] / 2 if ib else .25
     else:
-        sub = 4; F = feats(fill(bt0)[0], 4)
-        s3 = sim(F, 3) + sim(F, 6) + phase_of(F['acc'], 3)[1]
-        s4 = sim(F, 4) + sim(F, 8) + phase_of(F['acc'], 4)[1]
-        info['scores'] = {'3': round(s3, 3), '4': round(s4, 3)}
-        if s3 > s4 + .05:
-            if sim(F, 6) > sim(F, 3) + .08 and tp0 >= 130:   # 빠른 3박 = 사실은 6/8을 8분음표로 센 것
-                bt, M, sub = regroup3(), 2, 3
-            else:
-                M = 3
-        else:
-            M = 4
-    info.update(tri=round(float(tri), 2), half=round(float(half), 2), quarter=round(float(quar), 2))
+        tau = lag[i8]
+    _, tf = librosa.beat.beat_track(onset_envelope=omix, sr=SR, hop_length=DH, bpm=60 / tau, tightness=400, units='frames')
+    Tt = librosa.frames_to_time(tf, sr=SR, hop_length=DH)
+    if len(Tt) < 24:
+        Tt = np.arange(0, dur, tau)
+    tau = float(np.median(np.diff(Tt))); nT = len(Tt)
 
-    bt, per = fill(bt)
-    tempo = 60 / float(np.median(np.diff(bt)))
+    # ---- 2) 8분음표마다 드럼·화음 특징
+    has_dr = rms(drums) > .15 * rms(mix)
+    Dv = np.array([[at(ENV[k][0], DH, t, 2) for k in BANDS] for t in Tt])
+    Dn = Dv / (np.linalg.norm(Dv, axis=1, keepdims=True) + 1e-9)
+    tb = librosa.time_to_frames(np.append(Tt, Tt[-1] + tau), sr=SR, hop_length=HOP)
+    Ct = librosa.util.sync(Cfr, tb, aggregate=np.mean)[:, 1:nT + 1]; Ct = Ct / (np.linalg.norm(Ct, axis=0, keepdims=True) + 1e-9)
+    novT = np.r_[0, 1 - (Ct[:, 1:] * Ct[:, :-1]).sum(0)]
+    dacc = Dv[:, 0] + Dv[:, 1] if has_dr else np.array([at(omix, DH, t, 2) for t in Tt])
+    accT = z(Dv[:, 0] if has_dr else dacc) + z(novT)
+
+    def score(L):                                  # L개(8분음표)마다 패턴이 반복되는 정도
+        if L >= nT // 3:
+            return -9.
+        r = float(np.corrcoef(dacc[:-L], dacc[L:])[0, 1]) if dacc.std() > 0 else 0.
+        d = float((Dn[:-L] * Dn[L:]).sum(1).mean()) if has_dr else 0.
+        return d + r + contrast(accT, L)[1]
+
+    # ---- 3) 마디 길이 + 박 묶음(2개씩 = x/4, 3개씩 = x/8)
+    SC = {L: score(L) for L in (4, 6, 8, 9, 12)}
+    if force in METERS:
+        M, sub = METERS[force]; k = 2 if sub == 4 else 3; L = M * k
+        info = {'forced': force}
+    else:
+        fam = {4: max(SC[4], SC[8]), 6: max(SC[6], SC[12]), 9: SC[9] - .15}
+        f = max(fam, key=fam.get)
+        if f == 4:
+            L = 4 if SC[4] > SC[8] + .15 else 8
+        elif f == 9:
+            L = 9
+        else:
+            L = 12 if SC[12] > SC[6] + .1 else 6
+        p, _ = contrast(accT, L)
+        pr = np.array([dacc[(p + j)::L].mean() for j in range(L)])
+        if L in (6, 12):
+            two = pr[[j for j in (2, 4, 8, 10) if j < L]].mean(); three = pr[[j for j in (3, 9) if j < L]].mean()
+            k = 3 if three > two else 2
+            if k == 2 and L == 12:
+                L = 6                                # 3/4 두 마디로 봄
+        else:
+            k = 3 if L == 9 else 2
+        sub = 4 if k == 2 else 3; M = L // k
+        info = {'scores': {str(a): round(b, 3) for a, b in SC.items()}}
+    p, _ = contrast(accT, L)
+    q = p % k
+    bt = Tt[q::k]                                   # 박 = 8분음표 2개(x/4) 또는 3개(x/8)
+    ph_b = ((p - q) // k) % M
+    bt_full, per = fill(bt); nhead = int(np.searchsorted(bt_full, bt[0] - 1e-6))
+    bt = bt_full; phase = (ph_b + nhead) % M
+    tempo = 60 / per
+    info['eighth_bpm'] = round(60 / tau, 1)
     nb = len(bt)
     F = feats(bt, sub)
-    phase, _ = phase_of(F['acc'], M)
     sync = lambda X, agg=np.median: librosa.util.sync(np.atleast_2d(X), F['bounds'], aggregate=agg)[:, 1:nb + 1]
 
     # ---- 드럼 (킥/스네어/하이햇) → 박 + 세분 칸에 맞추기
