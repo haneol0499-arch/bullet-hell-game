@@ -17,6 +17,9 @@ canvas{display:block;height:100vh;max-width:100vw;background:#0a0a1a;touch-actio
 h2.gold{color:#fd5;text-shadow:0 0 10px #fa0,0 0 24px #fd5;animation:pop .6s}
 .gacha.gold{border:3px solid #fd5;background:radial-gradient(circle,#6a4c12,#1a1206);animation:pop .6s,shine .8s .6s infinite alternate}
 @keyframes shine{from{box-shadow:0 0 18px #fd5,inset 0 0 20px #fa04}to{box-shadow:0 0 50px #ffe680,0 0 90px #fa08,inset 0 0 40px #fd58}}
+.cr{display:flex;align-items:center;gap:10px;padding:6px 8px;margin:6px 0;border-radius:8px;background:#0006;border:1px solid #444}.cr .ic{width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:24px}.cr .ic img{width:32px;height:32px}
+.cr.spin{border-color:#fd5;box-shadow:0 0 10px #fd58}.cr.lock{border-color:#7f7;animation:lock .45s}.cr.lock.evo{border-color:#f6f;box-shadow:0 0 16px #f6f}
+@keyframes lock{0%{transform:scale(1.25);background:#fff8;box-shadow:0 0 30px #fd5}100%{transform:scale(1)}}
 .gacha{padding:22px;border:2px solid #c8f;border-radius:12px;background:#1a1030;animation:pop .6s}@keyframes pop{from{transform:scale(.2) rotate(-20deg);opacity:0}}
 .c{width:min(340px,85%);padding:12px;border:1px solid #6af;border-radius:8px;background:#112;cursor:pointer;text-align:left}
 .c:hover{background:#224}.c b{color:#6cf}.c.p{border-color:#fc6}.c.p b{color:#fc6}
@@ -314,15 +317,25 @@ function checkEvo(){const out=[];ATK.forEach((a,i)=>{if(P.atk[i]==MAXLV&&!P.ev[i
 // 보스 보물 상자: 보유 스킬을 랜덤으로 1~4회 강화 (1스테이지는 1~2회)
 function openChest(){
  const early=ri()<5,n=1+Math.floor(Math.random()*(early?2:4)),res=[];
+ const aic=i=>`<img src="assets/p_${AIC[i]}.png">`;
  for(let k=0;k<n;k++){const pool=[];ATK.forEach((a,i)=>{if(P.atk[i]>0&&P.atk[i]<MAXLV)pool.push(['a',i])});PAS.forEach((q,i)=>{if(P.pas[i]>0&&P.pas[i]<MAXLV)pool.push(['p',i])});
-  if(!pool.length){P.hp=P.mhp;res.push('보유 스킬이 모두 최대! HP 완전 회복');break}
+  if(!pool.length){P.hp=P.mhp;res.push({ic:'❤',h:'보유 스킬이 모두 최대! HP 완전 회복'});break}
   const [t,i]=pool[Math.random()*pool.length|0];
-  if(t=='a'){P.atk[i]++;res.push(`<span class="tag">공격</span>${ATK[i].n} Lv${P.atk[i]-1} → <span class="chg">${P.atk[i]}</span>${pips(P.atk[i]-1)}`)}
-  else{P.pas[i]++;if(i==2){if(P.pas[2]%2)P.mhp++;P.hp=Math.min(P.mhp,P.hp+1)}res.push(`<span class="tag" style="background:#a60">패시브</span>${PAS[i].n} Lv${P.pas[i]-1} → <span class="chg">${P.pas[i]}</span>${pips(P.pas[i]-1)}`)}}
- checkEvo().forEach(a=>res.push(`<span class="evo">★ 즉시 진화! ${a.n} → ${a.ev}</span>`));
+  if(t=='a'){P.atk[i]++;res.push({ic:aic(i),h:`<span class="tag">공격</span>${ATK[i].n} Lv${P.atk[i]-1} → <span class="chg">${P.atk[i]}</span>${pips(P.atk[i]-1)}`})}
+  else{P.pas[i]++;if(i==2){if(P.pas[2]%2)P.mhp++;P.hp=Math.min(P.mhp,P.hp+1)}res.push({ic:PIC[i],h:`<span class="tag" style="background:#a60">패시브</span>${PAS[i].n} Lv${P.pas[i]-1} → <span class="chg">${P.pas[i]}</span>${pips(P.pas[i]-1)}`})}}
+ checkEvo().forEach(a=>res.push({ic:'★',h:`<span class="evo">즉시 진화! ${a.n} → ${a.ev}</span>`,evo:1}));
  const gold=n==4;if(gold){S.wf=.6;shake(14)}
- S.state='chest';ov.innerHTML=`<h2 class="${gold?'gold':''}">${gold?'🌟 황금 보물 상자! 🌟':'📦 보스 보물 상자'}</h2><p class="hint">보유 스킬 ${n}회 강화${early?' (1스테이지: 최대 2회)':' (최대 4회)'}</p><div class="gacha ${gold?'gold':''}" style="text-align:left;line-height:2">${res.join('<br>')}</div><button id="cb">계속 (Enter)</button>`;
- ov.style.display='flex';document.getElementById('cb').onclick=()=>{ov.style.display='none';S.state='play';
+ // 슬롯 연출: 아이콘이 룰렛처럼 돌다가 한 줄씩 멈추며 공개
+ const all=[...AIC.map((_,i)=>aic(i)),...PIC];
+ S.state='chest';ov.innerHTML=`<h2 class="${gold?'gold':''}">${gold?'🌟 황금 보물 상자! 🌟':'📦 보스 보물 상자'}</h2><p class="hint">랜덤 스킬 강화 <b style="color:#fd5">×${n}</b></p>
+ <div class="gacha ${gold?'gold':''}" style="text-align:left;min-width:280px">${res.map((r,j)=>`<div class="cr" id="cr${j}"><div class="ic">❔</div><div class="ct">???</div></div>`).join('')}</div><button id="cb" disabled>공개 중...</button>`;
+ ov.style.display='flex';let j=0;
+ const next=()=>{if(j>=res.length){const cb=document.getElementById('cb');cb.disabled=false;cb.textContent='계속 (Enter)';return}
+  const row=document.getElementById('cr'+j),ic=row.querySelector('.ic');row.classList.add('spin');let t=0;
+  const iv=setInterval(()=>{ic.innerHTML=all[t++%all.length];if(t>9){clearInterval(iv);const r=res[j];ic.innerHTML=r.ic;row.querySelector('.ct').innerHTML=r.h;row.classList.remove('spin');row.classList.add(r.evo?'lock evo':'lock');j++;setTimeout(next,250)}},55)};
+ setTimeout(next,350);
+ document.getElementById('cb').onclick=()=>{if(j<res.length)return;ov.style.display='none';S.state='play';
+  ring(P.x,P.y,120,'#fd5',.5);spark(P.x,P.y,'#fd5',30,300);
   if(gold){S.wf=.7;shake(18);S.hs=.3;for(let r=0;r<4;r++)ring(P.x,P.y,140+r*90,r%2?'#fff3b0':'#fd5',.6+r*.15);spark(P.x,P.y,'#fd5',80,520);spark(P.x,P.y,'#fff',30,380);msg('황금 강화 ×4!')}};
 }
 function pick(j){
