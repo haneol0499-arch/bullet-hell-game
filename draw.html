@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘 뭐 하지? 뽑기 사이트</title>
+<style>
+  :root{--bg:#fff7ee;--card:#ffffff;--ink:#3b2f2f;--accent:#ff7a59;--accent2:#ffb703;--soft:#ffe8d6}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+    background:linear-gradient(160deg,var(--bg),#ffe3e3);color:var(--ink);display:flex;justify-content:center;padding:20px 14px 40px}
+  main{width:100%;max-width:520px}
+  h1{text-align:center;font-size:1.5rem;margin:6px 0 16px}
+  .tabs{display:flex;gap:6px;background:var(--soft);padding:5px;border-radius:16px}
+  .tabs button{flex:1;border:0;background:transparent;padding:11px 4px;border-radius:12px;font:inherit;font-weight:700;color:#8a6a5a;cursor:pointer}
+  .tabs button.on{background:var(--card);color:var(--accent);box-shadow:0 2px 8px #0001}
+  .card{background:var(--card);border-radius:24px;padding:26px 18px;margin-top:16px;box-shadow:0 8px 30px #ff7a5922;text-align:center}
+  .label{font-size:.95rem;color:#a08272;margin-bottom:6px;min-height:1.3em}
+  .result{font-size:clamp(2.2rem,10vw,3.4rem);font-weight:800;line-height:1.2;min-height:2.6em;display:flex;align-items:center;justify-content:center;word-break:keep-all;overflow-wrap:anywhere}
+  .result.pop{animation:pop .45s ease}
+  .result.spin{color:#c9b3a6}
+  @keyframes pop{0%{transform:scale(.6);opacity:.2}60%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+  .go{width:100%;margin-top:14px;border:0;border-radius:18px;padding:17px;font:inherit;font-size:1.2rem;font-weight:800;color:#fff;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));cursor:pointer;box-shadow:0 6px 16px #ff7a5944}
+  .go:active{transform:translateY(2px)}
+  .go:disabled{opacity:.6}
+  details{margin-top:16px;background:var(--card);border-radius:18px;padding:12px 16px;box-shadow:0 4px 14px #0001}
+  summary{cursor:pointer;font-weight:700}
+  textarea{width:100%;height:150px;margin-top:10px;border:2px solid var(--soft);border-radius:12px;padding:10px;font:inherit;resize:vertical}
+  .row{display:flex;gap:8px;margin-top:8px}
+  .row button{flex:1;padding:10px;border-radius:10px;border:2px solid var(--soft);background:#fff;font:inherit;font-weight:700;cursor:pointer}
+  small{color:#a08272;display:block;margin-top:6px}
+  /* 소개 */
+  .about{margin-top:16px;background:var(--card);border-radius:24px;padding:26px 20px;box-shadow:0 8px 30px #ff7a5922}
+  .about h2{margin:0 0 4px;font-size:1.6rem}
+  .about h3{margin:20px 0 8px;font-size:1rem;color:var(--accent)}
+  .about ul{margin:0;padding-left:1.2em;line-height:1.9}
+  .chips span{display:inline-block;background:var(--soft);border-radius:999px;padding:6px 14px;margin:3px 3px 0 0;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎲 오늘의 선택</h1>
+  <nav class="tabs" id="tabs"></nav>
+
+  <section id="picker">
+    <div class="card">
+      <div class="label" id="label"></div>
+      <div class="result" id="result">❓</div>
+      <button class="go" id="go">뽑기!</button>
+    </div>
+    <details>
+      <summary>✏️ 후보 바꾸기</summary>
+      <textarea id="list" aria-label="후보 목록"></textarea>
+      <small>한 줄에 하나씩 적어 주세요. 이 기기에 자동 저장돼요.</small>
+      <div class="row"><button id="reset">처음 후보로 되돌리기</button></div>
+    </details>
+  </section>
+
+  <section id="about" class="about" hidden>
+    <h2>안녕하세요, <span contenteditable="true" id="name">이름을 적어 주세요</span> 입니다 👋</h2>
+    <small>글자를 눌러 직접 고칠 수 있어요(자동 저장).</small>
+    <h3>좋아하는 것 세 가지</h3>
+    <ul id="likes" contenteditable="true"><li>좋아하는 것 1</li><li>좋아하는 것 2</li><li>좋아하는 것 3</li></ul>
+    <h3>요즘 관심사</h3>
+    <div class="chips" id="interests" contenteditable="true"><span>관심사 1</span><span>관심사 2</span></div>
+  </section>
+</main>
+
+<script>
+const MODES = {
+  food:{tab:"🍚 뭐 먹지",label:"오늘 점심·저녁은?",items:["김치찌개","비빔밥","치킨","떡볶이","삼겹살","라면","초밥","파스타","햄버거","짜장면","피자","쌀국수"]},
+  todo:{tab:"🎈 뭐 하지",label:"오늘은 이걸 해 봐요!",items:["산책하기","영화 보기","낮잠 자기","책 읽기","친구에게 연락하기","방 정리하기","카페 가기","운동하기","새 요리 도전","그림 그리기","음악 들으며 멍때리기"]},
+  draw:{tab:"🎟 제비뽑기",label:"당첨은…?",items:["당첨 🎉","꽝","한 번 더!","당첨 🎉","꽝","꽝"]},
+  me:{tab:"🙋 소개"}
+};
+const $=id=>document.getElementById(id);
+// 저장소를 쓸 수 없는 환경에서도 동작하도록 감쌈
+const store={
+  get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
+  del(k){try{localStorage.removeItem(k)}catch(e){}}
+};
+let mode=store.get("mode")||"food", busy=false, last="";
+if(!MODES[mode]) mode="food";
+
+const load=m=>{try{return JSON.parse(store.get("list_"+m))||MODES[m].items}catch(e){return MODES[m].items}};
+const save=()=>{store.set("list_"+mode,JSON.stringify(parse()))};
+const parse=()=>$("list").value.split("\n").map(s=>s.trim()).filter(Boolean);
+
+function render(){
+  $("tabs").innerHTML=Object.keys(MODES).map(k=>`<button class="${k===mode?"on":""}" data-m="${k}">${MODES[k].tab}</button>`).join("");
+  const isMe=mode==="me";
+  $("picker").hidden=isMe; $("about").hidden=!isMe;
+  if(!isMe){
+    $("label").textContent=MODES[mode].label;
+    $("list").value=load(mode).join("\n");
+    $("result").textContent="❓"; last="";
+    $("go").textContent="뽑기!";
+  }
+}
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b||busy)return;mode=b.dataset.m;store.set("mode",mode);render()};
+$("list").oninput=save;
+$("reset").onclick=()=>{store.del("list_"+mode);render()};
+
+$("go").onclick=()=>{
+  const items=parse();
+  if(!items.length){$("result").textContent="후보를 넣어 주세요";return}
+  if(busy)return; busy=true; $("go").disabled=true;
+  const r=$("result"); r.classList.remove("pop"); r.classList.add("spin");
+  let n=0, total=14;
+  const tick=()=>{
+    r.textContent=items[Math.floor(Math.random()*items.length)];
+    if(++n<total){setTimeout(tick,50+n*15)}
+    else{
+      let pick=items[Math.floor(Math.random()*items.length)];
+      if(items.length>1&&mode!=="draw") while(pick===last) pick=items[Math.floor(Math.random()*items.length)];
+      last=pick; r.textContent=pick; r.classList.remove("spin"); void r.offsetWidth; r.classList.add("pop");
+      $("go").textContent="다시 뽑기!"; $("go").disabled=false; busy=false;
+    }
+  };
+  tick();
+};
+
+// 소개 페이지 자동 저장
+[["name","text"],["likes","html"],["interests","html"]].forEach(([id,t])=>{
+  const el=$(id), k="about_"+id, v=store.get(k);
+  if(v) el[t==="text"?"textContent":"innerHTML"]=v;
+  el.addEventListener("input",()=>store.set(k,t==="text"?el.textContent:el.innerHTML));
+});
+render();
+</script>
+</body>
+</html>
