@@ -14,6 +14,9 @@ canvas{display:block;height:100vh;max-width:100vw;background:#0a0a1a;touch-actio
 .up{display:flex;gap:10px;align-items:center}.up .ic{width:46px;height:46px;flex:none;border-radius:8px;background:#000;display:flex;align-items:center;justify-content:center;font-size:26px}.up .ic img{max-width:40px;max-height:40px}
 .tag{font-size:11px;padding:1px 6px;border-radius:4px;background:#25c;color:#fff;margin-right:4px;font-weight:400}.c.p .tag{background:#a60}.pip{color:#fd5;letter-spacing:1px;font-size:12px;margin-left:4px}.pip u{color:#7f7;text-decoration:none}.pip s{color:#445;text-decoration:none}
 .chg{color:#7f7;font-weight:700}.evo{color:#f8f;font-weight:700}.ok{color:#7f7}.no{color:#f77}.c.ev{border:2px solid #f6f;box-shadow:0 0 14px #f6f8}
+h2.gold{color:#fd5;text-shadow:0 0 10px #fa0,0 0 24px #fd5;animation:pop .6s}
+.gacha.gold{border:3px solid #fd5;background:radial-gradient(circle,#6a4c12,#1a1206);animation:pop .6s,shine .8s .6s infinite alternate}
+@keyframes shine{from{box-shadow:0 0 18px #fd5,inset 0 0 20px #fa04}to{box-shadow:0 0 50px #ffe680,0 0 90px #fa08,inset 0 0 40px #fd58}}
 .gacha{padding:22px;border:2px solid #c8f;border-radius:12px;background:#1a1030;animation:pop .6s}@keyframes pop{from{transform:scale(.2) rotate(-20deg);opacity:0}}
 .c{width:min(340px,85%);padding:12px;border:1px solid #6af;border-radius:8px;background:#112;cursor:pointer;text-align:left}
 .c:hover{background:#224}.c b{color:#6cf}.c.p{border-color:#fc6}.c.p b{color:#fc6}
@@ -51,21 +54,22 @@ const ITEMS=[
 let S,P,E,B,EB,G,FX,IT,keys={},drag=null;
 // ===== 기체 / 유물 / 저장 데이터 =====
 const SHIPS=[
- {n:'APEX STRIKER',d:'균형형 · HP 5',cost:0,img:'ship0',hp:5,spd:1,dmg:1,fr:1,c:'#4cf'},
- {n:'PHOENIX BOMBER',d:'화력형 · HP 6 · 피해 +15% · 폭탄 +1 · 속도 -10%',cost:200,img:'ship1',hp:6,spd:.9,dmg:1.15,fr:1,bomb:1,c:'#f73'},
- {n:'SHADOW PHANTOM',d:'고기동 · HP 4 · 속도·공속 +15% · 실드 +1',cost:300,img:'ship2',hp:4,spd:1.15,dmg:1,fr:1.15,sh:1,c:'#5f6'}];
+ {n:'APEX STRIKER',d:'균형형 · HP 5',ab:3,cost:0,img:'ship0',hp:5,spd:1,dmg:1,fr:1,c:'#4cf'},
+ {n:'PHOENIX BOMBER',d:'화력형 · HP 6 · 피해 +15% · 폭탄 +1 · 속도 -10%',ab:0,cost:200,img:'ship1',hp:6,spd:.9,dmg:1.15,fr:1,bomb:1,c:'#f73'},
+ {n:'SHADOW PHANTOM',d:'고기동 · HP 4 · 속도·공속 +15% · 실드 +1',ab:5,cost:300,img:'ship2',hp:4,spd:1.15,dmg:1,fr:1.15,sh:1,c:'#5f6'}];
+// 기체 특수 능력 (index는 SHIPS[].ab) — 1·2·4번은 사용 안 함
 const RELICS=[
- {n:'불사조의 깃털',d:'쓰러지면 한 번 HP 3으로 부활',c:'#f84'},
- {n:'시간 왜곡 모래시계',d:'적 탄속 -15%',c:'#8cf'},
- {n:'황금 톱니',d:'획득 Gold +50%',c:'#fd5'},
- {n:'공명 수정',d:'레벨업 선택지 4개',c:'#c8f'},
- {n:'흡혈 코어',d:'적 40마리 처치마다 HP 1 회복',c:'#f55'},
- {n:'차원 방패',d:'실드가 없으면 20초마다 실드 1 충전',c:'#4ef'}];
+ {n:'불사조 재점화',d:'쓰러지면 한 번 HP 3으로 부활',c:'#f84'},
+ {n:'-',d:'',c:'#888'},
+ {n:'-',d:'',c:'#888'},
+ {n:'전술 분석',d:'레벨업 선택지 4개',c:'#c8f'},
+ {n:'-',d:'',c:'#888'},
+ {n:'위상 실드',d:'실드가 없으면 20초마다 실드 1 충전',c:'#4ef'}];
 const SV_KEY='bh_save_v1';
 let SV;try{SV=JSON.parse(localStorage.getItem(SV_KEY))}catch(e){}
 SV=Object.assign({coin:0,ships:[0],ship:0,relics:[],relic:-1,runs:0,tickets:0},SV||{});
 const save=()=>{try{localStorage.setItem(SV_KEY,JSON.stringify(SV))}catch(e){}};
-const SH=()=>SHIPS[SV.ship],RL=i=>SV.relic===i;
+const SH=()=>SHIPS[SV.ship],RL=i=>SH().ab===i;
 // ===== 이미지 (assets/) =====
 const IM={},ld=(k,f)=>{const i=new Image();i.src='assets/'+f;IM[k]=i};
 ['ship0','ship1','ship2','titan1','titan2','levia','emperor'].forEach(k=>ld(k,k+'.png'));
@@ -119,7 +123,7 @@ const BG=mk(W,H,x=>{x.translate(-W/2,-H/2);
  [[120,400],[390,90],[270,640]].forEach(([a,b])=>{x.fillStyle='#d9a441';x.beginPath();x.arc(a,b,17,0,PI2);x.fill();x.fillStyle='#efe2c0';x.beginPath();x.arc(a,b,13,0,PI2);x.fill();
   x.strokeStyle='#333';x.lineWidth=1;for(let i=0;i<8;i++){const t=i/8*PI2;x.beginPath();x.moveTo(a+Math.cos(t)*10,b+Math.sin(t)*10);x.lineTo(a+Math.cos(t)*13,b+Math.sin(t)*13);x.stroke()}
   x.strokeStyle='#a00';x.lineWidth=2;x.beginPath();x.moveTo(a,b);x.lineTo(a+8,b-6);x.stroke()})});
-const fr=()=>(1+.08*P.pas[0])*(P.od>0?1.5:1)*SH().fr,dm=()=>(1+.08*P.pas[3])*SH().dmg,mag=()=>70*(1+.3*P.pas[4]),need=()=>Math.round(6+P.lv*2.5);
+const fr=()=>(1+.08*P.pas[0])*(P.od>0?1.5:1)*SH().fr,dm=()=>(1+.08*P.pas[3])*SH().dmg,mag=()=>70*(1+.3*P.pas[4]),need=()=>Math.round(4+P.lv*1.5+P.lv*P.lv*.12);
 // 라운드 번호 0(1-1) ~ 24(5-5): 난이도는 이 값에 비례해 서서히 오름
 // 25 이상 = 무한 모드: 체력이 훨씬 가파르게 오름
 const ri=()=>(S.st-1)*5+(S.rd-1);
@@ -137,8 +141,8 @@ function reset(){
  const sh=SH();P.hp=P.mhp=sh.hp;P.bomb+=sh.bomb||0;P.sh+=sh.sh||0;S.kills=0;S.rc=0;
  E=[];B=[];EB=[];G=[];FX=[];IT=[];msg('ROUND 1-1');ov.style.display='none';
 }
-function shot(x,y,vx,vy,d,o){B.push(Object.assign({x,y,vx,vy,d,r:3,l:4,pierce:0},o))}
-function eb(x,y,a,s,r=5,c='#f6a'){s*=1.1;if(RL(1))s*=.85;EB.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r,c})}
+function shot(x,y,vx,vy,d,o){const b=Object.assign({x,y,vx:vx*.7,vy:vy*.7,d,r:3,l:4,pierce:0},o);b.l/=.7;B.push(b)} // 내 탄속 0.7배
+function eb(x,y,a,s,r=5,c='#f6a'){s*=1.1;EB.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r,c})}
 function burst(x,y,c,n){for(let i=0;i<n;i++){const a=Math.random()*PI2,s=50+Math.random()*250;FX.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.6,ml:.6,c})}}
 function spark(x,y,c,n,sp=200){for(let i=0;i<n;i++){const a=Math.random()*PI2,s=sp*(.3+Math.random());FX.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.3,ml:.3,c,k:'s'})}}
 function ring(x,y,r,c,l=.4){FX.push({x,y,vx:0,vy:0,mr:r,l,ml:l,c,k:'r'})}
@@ -176,11 +180,12 @@ function hurt(){
  if(P.sh>0){P.sh--;P.inv=1.2;for(const b of EB)if(Math.random()<.5)spark(b.x,b.y,'#4ef',1,60);EB.length=0;ring(P.x,P.y,120,'#4ef',.4);shake(8);S.hs=.1;return}
  P.hp--;P.inv=2;for(const b of EB)if(Math.random()<.5)spark(b.x,b.y,b.c,1,60);EB.length=0;
  burst(P.x,P.y,'#6cf',30);ring(P.x,P.y,160,'#f44',.5);shake(16);S.hs=.25;S.hf=.55;
- if(P.hp<=0){if(RL(0)&&!P.rev){P.rev=1;P.hp=3;P.inv=3;msg('불사조 부활!');S.wf=.8;ring(P.x,P.y,320,'#f84',.8);spark(P.x,P.y,'#f84',50,400)}else end(false)}}
+ if(P.hp<=0){if(RL(0)&&!P.rev){P.rev=1;P.hp=3;P.inv=3;msg('불사조 재점화!');S.wf=.8;ring(P.x,P.y,320,'#f84',.8);spark(P.x,P.y,'#f84',50,400)}else end(false)}}
 function kill(e){
  if(e.boss)S.rc++;else{S.kills++;if(RL(4)&&S.kills%40==0&&P.hp<P.mhp){P.hp++;msg('흡혈 코어 +1 HP')}}
  burst(e.x,e.y,e.c,e.boss?80:12);boom(e.x,e.y,e.boss?40:e.r);shake(e.boss?28:3);
  if(e.boss){S.hs=.6;S.wf=.7;for(let i=0;i<6;i++)boom(e.x+(Math.random()-.5)*120,e.y+(Math.random()-.5)*120,20);ring(e.x,e.y,400,'#fff',.8)}
+ if(e.boss)IT.push({x:e.x,y:e.y-24,k:'chest'});
  if(e.boss||Math.random()<.005){const R=ri(),pool=R<5?[0,1,2,3]:[0,1,2,3,4,5];IT.push({x:e.x,y:e.y,k:pool[Math.random()*pool.length|0]})}
  const n=e.boss?20:1;for(let i=0;i<n;i++)G.push({x:e.x+(Math.random()-.5)*e.r*2,y:e.y+(Math.random()-.5)*e.r*2,v:e.boss?2:1});
  if(e.boss){S.boss=null;EB.length=0;
@@ -217,7 +222,7 @@ function update(dt){
  if(P.drone>0){P.drone-=dt;P.dx+=(P.x-30-P.dx)*dt*6;P.dy+=(P.y+10-P.dy)*dt*6;
   if((P.dcd-=dt)<=0){let t=null,bd=1e9;for(const e of E){const d=Math.hypot(e.x-P.dx,e.y-P.dy);if(d<bd){bd=d;t=e}}
    if(t){P.dcd=.35;const a=Math.atan2(t.y-P.dy,t.x-P.dx);shot(P.dx,P.dy,Math.cos(a)*600,Math.sin(a)*600,10*m,{c:'#f55',sp:'fx_drone',ra:0,sz:30})}}}
- if(RL(5)&&P.sh==0){P.rsh=(P.rsh||0)+dt;if(P.rsh>20){P.rsh=0;P.sh=1;msg('차원 방패 충전');ring(P.x,P.y,80,'#4ef',.4)}}
+ if(RL(5)&&P.sh==0){P.rsh=(P.rsh||0)+dt;if(P.rsh>20){P.rsh=0;P.sh=1;msg('위상 실드 충전');ring(P.x,P.y,80,'#4ef',.4)}}
  // 라운드 진행
  if(S.clear>0){if((S.clear-=dt)<=0)nextRound()}
  else if(!S.boss){S.t+=dt;
@@ -269,11 +274,12 @@ function update(dt){
  G=G.filter(q=>!q.dead&&q.y<H+20);
  for(const it of IT){const d=Math.hypot(P.x-it.x,P.y-it.y)||1;
   if(d<60||S.clear>0){it.x+=(P.x-it.x)/d*400*dt;it.y+=(P.y-it.y)/d*400*dt}else it.y+=60*dt;
-  if(d<22){it.dead=1;const I=ITEMS[it.k];I.f();msg(I.n+'!');ring(P.x,P.y,90,I.c,.4);spark(P.x,P.y,I.c,16,250)}}
+  if(d<22&&it.k=='chest'){it.dead=1;ring(P.x,P.y,150,'#fd5',.5);spark(P.x,P.y,'#fd5',30,300);openChest()}
+  else if(d<22){it.dead=1;const I=ITEMS[it.k];I.f();msg(I.n+'!');ring(P.x,P.y,90,I.c,.4);spark(P.x,P.y,I.c,16,250)}}
  IT=IT.filter(it=>!it.dead&&it.y<H+20);
  for(const p of FX){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=1-2.5*dt;p.vy*=1-2.5*dt;p.l-=dt}FX=FX.filter(p=>p.l>0);
  if(S.msgT>0)S.msgT-=dt;
- if(P.xp>=need()){P.xp-=need();P.lv++;levelUp()}
+ if(S.state=='play'&&P.xp>=need()){P.xp-=need();P.lv++;levelUp()}
 }
 
 // 레벨업
@@ -303,48 +309,51 @@ function levelUp(){
  ov.style.display='flex';
  ov.querySelectorAll('.c').forEach((el,j)=>el.onclick=()=>pick(j));
 }
+// 공격 Lv5 + 짝 패시브 보유 → 즉시 진화
+function checkEvo(){const out=[];ATK.forEach((a,i)=>{if(P.atk[i]==MAXLV&&!P.ev[i]&&P.pas[a.p]>0){P.ev[i]=1;out.push(a);msg('진화! '+a.ev);S.wf=.6;shake(10);ring(P.x,P.y,260,'#fff',.8);ring(P.x,P.y,160,'#fc6',.6);spark(P.x,P.y,'#fd5',40,400)}});return out}
+// 보스 보물 상자: 보유 스킬을 랜덤으로 1~4회 강화 (1스테이지는 1~2회)
+function openChest(){
+ const early=ri()<5,n=1+Math.floor(Math.random()*(early?2:4)),res=[];
+ for(let k=0;k<n;k++){const pool=[];ATK.forEach((a,i)=>{if(P.atk[i]>0&&P.atk[i]<MAXLV)pool.push(['a',i])});PAS.forEach((q,i)=>{if(P.pas[i]>0&&P.pas[i]<MAXLV)pool.push(['p',i])});
+  if(!pool.length){P.hp=P.mhp;res.push('보유 스킬이 모두 최대! HP 완전 회복');break}
+  const [t,i]=pool[Math.random()*pool.length|0];
+  if(t=='a'){P.atk[i]++;res.push(`<span class="tag">공격</span>${ATK[i].n} Lv${P.atk[i]-1} → <span class="chg">${P.atk[i]}</span>${pips(P.atk[i]-1)}`)}
+  else{P.pas[i]++;if(i==2){if(P.pas[2]%2)P.mhp++;P.hp=Math.min(P.mhp,P.hp+1)}res.push(`<span class="tag" style="background:#a60">패시브</span>${PAS[i].n} Lv${P.pas[i]-1} → <span class="chg">${P.pas[i]}</span>${pips(P.pas[i]-1)}`)}}
+ checkEvo().forEach(a=>res.push(`<span class="evo">★ 즉시 진화! ${a.n} → ${a.ev}</span>`));
+ const gold=n==4;if(gold){S.wf=.6;shake(14)}
+ S.state='chest';ov.innerHTML=`<h2 class="${gold?'gold':''}">${gold?'🌟 황금 보물 상자! 🌟':'📦 보스 보물 상자'}</h2><p class="hint">보유 스킬 ${n}회 강화${early?' (1스테이지: 최대 2회)':' (최대 4회)'}</p><div class="gacha ${gold?'gold':''}" style="text-align:left;line-height:2">${res.join('<br>')}</div><button id="cb">계속 (Enter)</button>`;
+ ov.style.display='flex';document.getElementById('cb').onclick=()=>{ov.style.display='none';S.state='play';
+  if(gold){S.wf=.7;shake(18);S.hs=.3;for(let r=0;r<4;r++)ring(P.x,P.y,140+r*90,r%2?'#fff3b0':'#fd5',.6+r*.15);spark(P.x,P.y,'#fd5',80,520);spark(P.x,P.y,'#fff',30,380);msg('황금 강화 ×4!')}};
+}
 function pick(j){
  const o=S.pool[j];if(!o)return;
  if(o.k=='h')P.hp=P.mhp;
  else if(o.k=='a')P.atk[o.i]++;
  else{P.pas[o.i]++;if(o.i==2){if(P.pas[2]%2)P.mhp++;P.hp=Math.min(P.mhp,P.hp+1)}}
- ATK.forEach((a,i)=>{if(P.atk[i]==MAXLV&&!P.ev[i]&&P.pas[a.p]>0){P.ev[i]=1;msg('진화! '+a.ev);S.wf=.6;shake(10);ring(P.x,P.y,260,'#fff',.8);ring(P.x,P.y,160,'#fc6',.6);spark(P.x,P.y,'#fd5',40,400)}});
+ checkEvo();
  ov.style.display='none';S.state='play';
 }
 function end(win){
  S.state='over';S.shake=S.hf=0;
  // 정산: 처치 수 + 클리어 라운드×25 (+ 올클리어 300), 황금 톱니 +50%
  const coin=Math.round((S.kills+S.rc*25+(S.inf?300:0))*(RL(2)?1.5:1));
- SV.coin+=coin;SV.runs++;const tk=SV.runs%5==0;if(tk)SV.tickets++;save();
+ SV.coin+=coin;SV.runs++;save();
  ov.innerHTML=`<h2>${S.inf?'무한 모드 종료':'GAME OVER'}</h2><p>도달: ${S.inf?'무한 모드 '+rname():S.st+'-'+S.rd} · Lv.${P.lv} · 처치 ${S.kills}</p>${S.inf?'<p style="color:#fd5">5-5 클리어 보너스 +300</p>':''}
-  <p style="font-size:20px">Gold <b style="color:#fd5">+${coin}</b> (보유 ${SV.coin})</p>
-  <p>${tk?'<b style="color:#c8f">🎟 무료 유물 뽑기 1회 획득!</b>':`다음 무료 뽑기까지 ${5-SV.runs%5}판`}</p><button id="hb">격납고로</button>`;
+  <p style="font-size:20px">Gold <b style="color:#fd5">+${coin}</b> (보유 ${SV.coin})</p><button id="hb">격납고로</button>`;
  ov.style.display='flex';document.getElementById('hb').onclick=hangar;
 }
 // ===== 격납고: 기체 구매·선택 / 유물 장착 / 뽑기 =====
 function hangar(){
  if(S)S.state='menu';
- ov.innerHTML=`<h2>격납고</h2><p>Gold <b style="color:#fd5">${SV.coin}</b> · 무료 뽑기 <b style="color:#c8f">${SV.tickets}</b> <span class="hint">(유물 뽑기 300 Gold · 5판마다 무료 1회 · 다음 무료까지 ${5-SV.runs%5}판)</span></p>
- <h3>기체</h3><div class="row">${SHIPS.map((s,i)=>{const own=SV.ships.includes(i);
-  return`<div class="c sh ${SV.ship==i?'on':''}" data-s="${i}"><img src="assets/${s.img}.png"><b>${s.n}</b><small>${s.d}</small><i>${own?(SV.ship==i?'출격 기체':'선택'):(SV.coin>=s.cost?'구매 ':'🔒 ')+s.cost}</i></div>`}).join('')}</div>
- <h3>유물 (1개 장착 · 다시 누르면 해제)</h3><div class="row">${RELICS.map((r,i)=>SV.relics.includes(i)
-  ?`<div class="c rl ${SV.relic==i?'on':''}" data-r="${i}"><b style="color:${r.c}">${r.n}</b><small>${r.d}</small></div>`
-  :`<div class="c rl lock"><b>???</b><small>뽑기로 획득</small></div>`).join('')}</div>
- <div><button id="gb" ${SV.tickets||SV.coin>=300?'':'disabled'}>${SV.tickets?'유물 뽑기 (무료 1회 사용)':'유물 뽑기 (300 Gold)'}</button> <button id="sb">출격</button></div>
+ ov.innerHTML=`<h2>격납고</h2><p>Gold <b style="color:#fd5">${SV.coin}</b></p>
+ <h3>기체 (기체마다 특수 능력 보유)</h3><div class="row">${SHIPS.map((s,i)=>{const own=SV.ships.includes(i),ab=RELICS[s.ab];
+  return`<div class="c sh ${SV.ship==i?'on':''}" data-s="${i}"><img src="assets/${s.img}.png"><b>${s.n}</b><small>${s.d}</small><small style="color:${ab.c}">★ ${ab.n}: ${ab.d}</small><i>${own?(SV.ship==i?'출격 기체':'선택'):(SV.coin>=s.cost?'구매 ':'🔒 ')+s.cost+' Gold'}</i></div>`}).join('')}</div>
+ <div><button id="sb">출격</button></div>
  <p class="hint">이동: 방향키/WASD·드래그 · Shift 저속 · X/Space 폭탄(모바일: 우측 상단) · 레벨업 1~4</p>`;
  ov.style.display='flex';
  ov.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{const i=+el.dataset.s;
   if(SV.ships.includes(i))SV.ship=i;else if(SV.coin>=SHIPS[i].cost){SV.coin-=SHIPS[i].cost;SV.ships.push(i);SV.ship=i}else return;save();hangar()});
- ov.querySelectorAll('[data-r]').forEach(el=>el.onclick=()=>{const i=+el.dataset.r;SV.relic=SV.relic==i?-1:i;save();hangar()});
- document.getElementById('gb').onclick=gacha;document.getElementById('sb').onclick=reset;
-}
-function gacha(){
- if(SV.tickets)SV.tickets--;else if(SV.coin>=300)SV.coin-=300;else return;
- const left=RELICS.map((_,i)=>i).filter(i=>!SV.relics.includes(i));let t;
- if(left.length){const i=left[Math.random()*left.length|0],r=RELICS[i];SV.relics.push(i);if(SV.relic<0)SV.relic=i;
-  t=`<b style="color:${r.c};font-size:24px">${r.n}</b><p>${r.d}</p>`}
- else{SV.coin+=300;t='<b style="font-size:20px">모든 유물 보유!</b><p>Gold +300</p>'}
- save();ov.innerHTML=`<h2>유물 뽑기</h2><div class="gacha">${t}</div><button id="okb">확인</button>`;document.getElementById('okb').onclick=hangar;
+ document.getElementById('sb').onclick=reset;
 }
 
 // 렌더링
@@ -395,7 +404,9 @@ function draw(){
   g.globalAlpha=1;const on=ev?'shuri':'bring';
   if(ok(IM[on]))for(let i=0;i<n;i++){const a=P.ang+i/n*PI2;spr(on,P.x+Math.cos(a)*R,P.y+Math.sin(a)*R,T*(ev?9:4),ev?34:24)}}
  // 아이템 / 드론
- for(const it of IT){const I=ITEMS[it.k],b=1+Math.sin(T*6)*.15;dg(gl(I.c),it.x,it.y,20*b);if(I.img&&ok(IM[I.img])){spr(I.img,it.x,it.y,0,30*b);continue}NRM();
+ for(const it of IT){if(it.k=='chest'){const b=1+Math.sin(T*6)*.12;dg(gl('#fd5'),it.x,it.y,34*b);NRM();g.fillStyle='#6a3c0e';g.fillRect(it.x-14,it.y-6,28,18);g.fillStyle='#b8741c';g.fillRect(it.x-14,it.y-13,28,8);
+  g.fillStyle='#ffd54a';g.fillRect(it.x-14,it.y-6,28,3);g.fillRect(it.x-3,it.y-8,6,8);g.strokeStyle='#ffd54a';g.lineWidth=1.5;g.strokeRect(it.x-14,it.y-13,28,25);ADD();continue}
+  const I=ITEMS[it.k],b=1+Math.sin(T*6)*.15;dg(gl(I.c),it.x,it.y,20*b);if(I.img&&ok(IM[I.img])){spr(I.img,it.x,it.y,0,30*b);continue}NRM();
   g.fillStyle='#3a2410';g.strokeStyle='#e8b450';g.lineWidth=2;g.beginPath();g.arc(it.x,it.y,10,0,PI2);g.fill();g.stroke();
   g.fillStyle=I.c;g.font='bold 12px Malgun Gothic';g.textAlign='center';g.fillText(I.s,it.x,it.y+4);ADD()}
  if(P.drone>0&&S.state!='over'){dg(gl('#fd5'),P.dx,P.dy,12);NRM();g.save();g.translate(P.dx,P.dy);g.rotate(T*8);g.drawImage(SP.H,-8,-8,16,16);g.restore();circ(P.dx,P.dy,3,'#7fe7ff');ADD()}
@@ -439,7 +450,7 @@ function draw(){
  if(S.msgT>0){g.globalAlpha=Math.min(1,S.msgT);g.fillStyle='#fff';g.font='bold 30px Malgun Gothic';g.textAlign='center';g.fillText(S.msg,W/2,H/2-60);g.globalAlpha=1}
 }
 // 입력
-addEventListener('keydown',e=>{keys[e.code]=true;if(S&&S.state=='lvl'&&/^Digit[1-4]$/.test(e.code))pick(+e.code[5]-1);if(e.code=='KeyX'||e.code=='Space')bomb();if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault()});
+addEventListener('keydown',e=>{keys[e.code]=true;if(S&&S.state=='lvl'&&/^Digit[1-4]$/.test(e.code))pick(+e.code[5]-1);if(e.code=='KeyX'||e.code=='Space')bomb();if(S&&S.state=='chest'&&(e.code=='Enter'||e.code=='NumpadEnter'))document.getElementById('cb').click();if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault()});
 addEventListener('keyup',e=>keys[e.code]=false);
 const cp=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}};
 cv.addEventListener('pointerdown',e=>{const p=cp(e);if(p.x>W-160&&p.y<56){bomb();return}drag=p});
