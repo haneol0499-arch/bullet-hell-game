@@ -208,7 +208,7 @@ function spawnEnemy(){
 function spawnBoss(){sfx('boss');
  const last=S.rd==5,BK=last?['titan2','titan2','levia','levia','emperor'][(S.st-1)%5]:(S.st<5?'titan1':['titan2','levia','emperor'][S.rd%3]),
   BI={titan1:[36,1,'#f90'],titan2:[46,1,'#fa4'],levia:[48,.75,'#c6f'],emperor:[58,1,'#f44']}[BK];
- S.boss={boss:1,x:W/2,y:-80,img:BK,r:BI[0],sc:BI[1],c:BI[2],ph:0,fc:1,pat:0,pt:0,age:0,
+ S.boss={boss:1,x:W/2,y:-80,img:BK,r:BI[0],sc:BI[1],c:BI[2],ph:0,fc:1,pat:0,pt:0,age:0,pats:bossPats(last?4:3),mv:ri()%4,
   mhp:(300+dif()*150)*(last?1.8:1)*(ri()>=25?1.6*Math.pow(1.12,ri()-25):1)};
  S.boss.hp=S.boss.mhp;E.push(S.boss);msg(last?'STAGE BOSS!':'WARNING - BOSS');
 }
@@ -224,17 +224,32 @@ function bossSkill(e){const k=Math.min(6,S.st+1),p=Math.random()*k|0,x=P.x,y=P.y
  S.warn.push({sh,t:.5,a:0});msg('⚠ '+SKN[p]+'!');sfx('tick')}
 function warnHit(w){for(const q of w.sh){if(q.r){const [x,y,ww,hh]=q.r;if(P.x>x&&P.x<x+ww&&P.y>y&&P.y<y+hh)return 1}else if(Math.hypot(P.x-q.c[0],P.y-q.c[1])<q.c[2])return 1}return 0}
 function bossUpdate(e,dt){
- if(e.y<130){e.y+=60*dt;return}
+ if(!e.in){e.y+=60*dt;if(e.y>=130)e.in=1;return}
  if(S.rd==5&&(e.sk=(e.sk||0)+dt)>3.5){e.sk=0;bossSkill(e)}
- e.x=W/2+Math.sin(e.age*.6)*140;
- if((e.pt+=dt)>4){e.pt=0;e.pat=(e.pat+1)%(S.rd==5?4:3)}
+ // 이동 방식도 보스마다 다름
+ const mv=e.mv;if(mv==0)e.x=W/2+Math.sin(e.age*.6)*140;else if(mv==1){e.x=W/2+Math.sin(e.age*.7)*150;e.y=130+Math.sin(e.age*1.4)*35}
+ else if(mv==2)e.x+=Math.max(-70*dt,Math.min(70*dt,P.x-e.x));else e.x=W/2+Math.sin(e.age*.35)*60;
+ if((e.pt+=dt)>4){e.pt=0;e.pat=(e.pat+1)%e.pats.length}
  if((e.fc-=dt)>0)return;
- const R=Math.min(dif(),40),s=105+R*4;
- if(e.pat==0){const n=12+(R>>1);e.ph+=.2;for(let k=0;k<n;k++)eb(e.x,e.y,e.ph+k/n*PI2,s);e.fc=.75-R*.008}
- else if(e.pat==1){e.ph+=.25;const a=3+(R>>3);for(let k=0;k<a;k++)eb(e.x,e.y,e.ph+k/a*PI2,s*1.1,4,'#fd5');e.fc=.1-R*.0015}
- else if(e.pat==2){const n=5+((R/6)|0),a=aim(e);for(let k=0;k<n;k++)eb(e.x,e.y,a+(k-(n-1)/2)*.15,s*1.3,5,'#5df');e.fc=.65-R*.008}
- else{const n=14+(R>>1);e.ph+=.13;for(let k=0;k<n;k++)eb(e.x,e.y,e.ph+k/n*PI2,s*.8,6,'#f55');eb(e.x,e.y,aim(e),s*1.6,6,'#fff');e.fc=.5}
+ const R=Math.min(dif(),40),sp=105+R*4;BPAT[e.pats[e.pat]](e,R,sp);
 }
+// 보스 탄막 패턴 모음: 보스마다 이 중 3개(막보스 4개)를 서로 다르게 조합
+const BPAT=[
+ (e,R,s)=>{const n=12+(R>>1);e.ph+=.2;for(let k=0;k<n;k++)eb(e.x,e.y,e.ph+k/n*PI2,s);e.fc=.75-R*.008},                       // 0 원형
+ (e,R,s)=>{e.ph+=.25;const a=3+(R>>3);for(let k=0;k<a;k++)eb(e.x,e.y,e.ph+k/a*PI2,s*1.1,4,'#fd5');e.fc=.1-R*.0015},          // 1 나선
+ (e,R,s)=>{const n=5+((R/6)|0),a=aim(e);for(let k=0;k<n;k++)eb(e.x,e.y,a+(k-(n-1)/2)*.15,s*1.3,5,'#5df');e.fc=.65-R*.008},  // 2 조준 부채
+ (e,R,s)=>{const n=14+(R>>1);e.ph+=.13;for(let k=0;k<n;k++)eb(e.x,e.y,e.ph+k/n*PI2,s*.8,6,'#f55');eb(e.x,e.y,aim(e),s*1.6,6,'#fff');e.fc=.5}, // 3 원형+저격
+ (e,R,s)=>{e.ph+=.09;eb(e.x,e.y,Math.PI/2+Math.sin(e.ph*3)*1.1,s*1.15,5,'#fd5');eb(e.x,e.y,Math.PI/2-Math.sin(e.ph*3)*1.1,s*1.15,5,'#fd5');e.fc=.07}, // 4 물결 쓸기
+ (e,R,s)=>{const n=3+(R>>3);for(let k=0;k<n;k++)eb(Math.random()*W,-5,Math.PI/2+(Math.random()-.5)*.3,s*(.7+Math.random()*.5),5,'#5df');e.fc=.28-R*.003}, // 5 탄막 비
+ (e,R,s)=>{e.ph+=.18;for(let k=0;k<4;k++){eb(e.x,e.y,e.ph+k*Math.PI/2,s,4,'#f6a');eb(e.x,e.y,-e.ph+k*Math.PI/2+.4,s*.9,4,'#fff')}e.fc=.16},   // 6 꽃잎 (역회전 이중 나선)
+ (e,R,s)=>{const a=aim(e);e.bc=(e.bc||0)+1;for(const o of [-.35,0,.35])eb(e.x,e.y,a+o,s*1.5,5,'#f55');e.fc=e.bc%5?.09:.9},     // 7 3갈래 연사
+ (e,R,s)=>{e.ph+=.07;for(let k=0;k<6;k++)eb(e.x,e.y,e.ph+k*PI2/6,s*1.2,6,'#fff');e.fc=.12},                                     // 8 회전 6방향
+ (e,R,s)=>{const n=8+(R>>2);for(let k=0;k<n;k++)eb(e.x,e.y,Math.random()*Math.PI,s*(.6+Math.random()*.8),4+Math.random()*3|0,'#f6a');e.fc=.45-R*.004}, // 9 무작위 산탄
+ (e,R,s)=>{const n=10+(R>>2);for(let k=0;k<n;k++){const a=Math.PI/2+(k-(n-1)/2)*.2;eb(e.x,e.y,a,s*(.7+k%2*.4),5,'#fd5')}e.fc=.7-R*.006}, // 10 이중 속도 벽
+];
+// 라운드 번호로 고정된 조합 (같은 보스는 매번 같은 패턴, 보스끼리는 서로 다름)
+function bossPats(n){let x=ri()*7919+1234567;const rnd=()=>(x=(x*16807)%2147483647)/2147483647,a=BPAT.map((_,i)=>i);
+ for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,n)}
 function bomb(){
  if(!S||S.state!='play'||P.bomb<=0)return;P.bomb--;
  for(const b of EB)spark(b.x,b.y,'#fd5',1,80);EB.length=0;
