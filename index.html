@@ -38,19 +38,20 @@ const ATK=[
  {n:'레이저',d:'주기적 관통 광선 (폭·피해 증가)',ev:'소멸 광선',p:3},
  {n:'도탄',d:'벽과 적 사이를 튕겨 다니는 탄환',ev:'폭풍 도탄',p:4},
  {n:'블랙홀',d:'적을 빨아들이며 피해 (범위·피해 증가)',ev:'사건의 지평선',p:5,lock:0},
- {n:'레일건',d:'가장 강한 적을 꿰뚫는 일직선 포격 (피해 증가)',ev:'전자기 포격',p:6,lock:1}];
+ {n:'레일건',d:'가장 강한 적을 꿰뚫는 일직선 포격 (피해 증가)',ev:'전자기 포격',p:6,lock:1},
+ {n:'나노 스웜',d:'적을 쫓는 작은 나노 탄 다발 (개수·피해 증가)',ev:'군체 폭주',p:7,lock:2}];
 const PAS=[
  {n:'과부하',d:'공격 속도 +8%'},
  {n:'스러스터',d:'이동 속도 +6%'},
  {n:'실드 코어',d:'HP 1 회복 (1·3·5단계: 최대 HP +1)'},
  {n:'증폭기',d:'피해량 +8%'},
  {n:'자석',d:'경험치 흡수 범위 +30%'},
- {n:'중력 코어',d:'전기 충격·블랙홀 범위 +10%',lock:2},
- {n:'치명 렌즈',d:'치명타 확률 +6% (피해 2배)',lock:3},
- {n:'재생 나노봇',d:'일정 시간마다 HP 1 회복 (단계마다 주기 단축)',lock:4}];
+ {n:'중력 코어',d:'전기 충격·블랙홀 범위 +10%',lock:0},
+ {n:'치명 렌즈',d:'치명타 확률 +6% (피해 2배)',lock:1},
+ {n:'재생 나노봇',d:'일정 시간마다 HP 1 회복 (단계마다 주기 단축)',lock:2}];
 // 업적 (달성 시 위 lock 번호의 스킬 해금)
-const ACH=[{n:'학살자',d:'누적 처치 500',k:'tk',g:500},{n:'보스 헌터',d:'보스 누적 처치 10',k:'tb',g:10},{n:'정복자',d:'2-5 클리어',k:'bst',g:3},{n:'성장의 끝',d:'한 판에서 Lv 20 달성',k:'blv',g:20},{n:'진화론자',d:'스킬 진화 누적 3회',k:'te',g:3}];
-const MAXSLOT=4,unl=o=>o.lock===undefined||SV.ach.includes(o.lock),achUn=i=>{const a=ATK.find(x=>x.lock===i);return a?'공격 '+a.n:'패시브 '+PAS.find(x=>x.lock===i).n};
+const ACH=[{n:'첫 출격 완수',d:'1-5 클리어 (쉬움 · 약 5~7분)',k:'bst',g:2},{n:'정복자',d:'2-5 클리어 (보통 · 약 15분)',k:'bst',g:3},{n:'에이스 파일럿',d:'4-5 클리어 (어려움 · 약 30분)',k:'bst',g:5}];
+const MAXSLOT=4,unl=o=>o.lock===undefined||SV.ach.includes(o.lock),achUn=i=>{const a=ATK.find(x=>x.lock===i),q=PAS.find(x=>x.lock===i);return`공격 ${a.n} + 패시브 ${q.n} (진화: ${a.ev})`};
 const MAXLV=5;
 // 레벨별 수치표 (index 0 = 미보유, 1~5 = 단계)
 const WB={n0:[0,1,1,2,2,3],d0:[0,8,10,10,12,12],n1:[0,1,1,2,2,3],d1:[0,16,20,20,24,26],
@@ -79,7 +80,7 @@ const RELICS=[
  {n:'위상 실드',d:'실드가 없으면 20초마다 실드 1 충전',c:'#4ef'}];
 const SV_KEY='bh_save_v1';
 let SV;try{SV=JSON.parse(localStorage.getItem(SV_KEY))}catch(e){}
-SV=Object.assign({coin:0,ships:[0],ship:0,relics:[],relic:-1,runs:0,tickets:0,vol:{m:.7,s:.8,b:.5},ach:[],tk:0,tb:0,bst:1,blv:1,te:0},SV||{});
+SV=Object.assign({coin:0,ships:[0],ship:0,relics:[],relic:-1,runs:0,tickets:0,vol:{m:.7,s:.8,b:.5},ach:[],tk:0,tb:0,bst:1,blv:1,te:0},SV||{});if(!SV.achV){SV.achV=2;SV.ach=[]}
 function checkAch(){const nw=[];if(S){S.newAch=S.newAch||[]}ACH.forEach((a,i)=>{if(!SV.ach.includes(i)&&SV[a.k]>=a.g){SV.ach.push(i);nw.push(i);if(S)S.newAch.push(i);if(S&&S.state!='menu')msg('🏆 업적: '+a.n+' — '+achUn(i)+' 해금!')}});if(nw.length)save();return nw}
 const save=()=>{try{localStorage.setItem(SV_KEY,JSON.stringify(SV))}catch(e){}};
 const SH=()=>SHIPS[SV.ship],RL=i=>SH().ab===i;
@@ -186,7 +187,7 @@ function pause(){if(!S||S.state!='play')return;S.state='pause';
 function resume(){if(!S||S.state!='pause')return;ov.style.display='none';S.state='play';last=performance.now()}
 function mute(){SV.vol.m=SV.vol.m>0?0:.7;applyVol();save();if(S&&S.state=='play')msg(SV.vol.m?'소리 켬':'음소거')}
 function reset(){ZAP=[];HOLES=[];Object.assign(ATK[0],WP0[wp()]);
- P={x:W/2,y:H-100,hp:5,mhp:5,inv:0,lv:1,xp:0,atk:[1,0,0,0,0,0,0],ev:[0,0,0,0,0,0,0],pas:[0,0,0,0,0,0,0,0],cd:[0,0,0,0,0,0,0],regen:0,las:0,ang:0,
+ P={x:W/2,y:H-100,hp:5,mhp:5,inv:0,lv:1,xp:0,atk:[1,0,0,0,0,0,0,0],ev:[0,0,0,0,0,0,0,0],pas:[0,0,0,0,0,0,0,0],cd:[0,0,0,0,0,0,0,0],regen:0,las:0,ang:0,
   sh:0,bomb:0,od:0,drone:0,dcd:0,dx:W/2,dy:H};
  S={st:1,rd:1,t:0,boss:null,spawn:1,msg:'',msgT:0,clear:0,state:'play',shake:0,hs:0,hf:0,wf:0};
  const sh=SH();P.hp=P.mhp=sh.hp;P.bomb+=sh.bomb||0;P.sh+=sh.sh||0;S.kills=0;S.rc=0;
@@ -307,6 +308,9 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
   if(t){const a0=Math.atan2(t.y-P.y,t.x-P.x);for(const da of ev?[-.12,0,.12]:[0]){const a=a0+da,cx=Math.cos(a),cy=Math.sin(a);
    for(const e of E){const rx=e.x-P.x,ry=e.y-P.y,pr=rx*cx+ry*cy;if(pr>0&&Math.abs(rx*cy-ry*cx)<e.r+8){const cr=P.pas[6]&&Math.random()<.06*P.pas[6];e.hp-=(ev?150:RG.d[l])*m*(cr?2:1);e.fl=.1;spark(e.x,e.y,cr?'#ff4':'#f6f',6,250)}}
    ZAP.push({rail:1,x1:P.x,y1:P.y,x2:P.x+cx*900,y2:P.y+cy*900,l:.25,ev})}shake(3);sfx('zap')}}
+ // 나노 스웜
+ if(P.atk[7]&&(P.cd[7]-=dt)<=0){const ev=P.ev[7],l=P.atk[7],n=ev?12:NS.n[l];P.cd[7]=(ev?1.2:1.6)/f;
+  for(let i=0;i<n;i++){const a=-Math.PI/2+(i/(n-1||1)-.5)*2.4;shot(P.x,P.y,Math.cos(a)*400,Math.sin(a)*400,(ev?12:NS.d[l])*m,{home:1,nano:1,r:3,l:2.5,c:ev?'#7f7':'#9fc',sp:'dots',ra:0,sz:ev?14:11})}}
  // 재생 나노봇
  if(P.pas[7]&&P.hp<P.mhp&&(P.regen+=dt)>=32-P.pas[7]*4){P.regen=0;P.hp++;msg('재생 +1 HP');ring(P.x,P.y,50,'#7f7',.4)}
  // 전기 충격: 주기적으로 범위 안의 여러 적에게 약한 번개
@@ -324,11 +328,11 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
    const c=Math.atan2(b.vy,b.vx);let na=c;
    if(t){let d=Math.atan2(t.y-b.y,t.x-b.x)-c;d=Math.atan2(Math.sin(d),Math.cos(d));na=c+Math.max(-6*dt,Math.min(6*dt,d))}
    b.vx=Math.cos(na)*450;b.vy=Math.sin(na)*450}
-  if(b.home&&Math.random()<.7)FX.push({x:b.x,y:b.y,vx:0,vy:0,l:.4,ml:.4,c:P.ev[1]?'#a46':'#887',k:'m',sz:3});
+  if(b.home&&!b.nano&&Math.random()<.7)FX.push({x:b.x,y:b.y,vx:0,vy:0,l:.4,ml:.4,c:P.ev[1]?'#a46':'#887',k:'m',sz:3});
   b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.grow)b.r+=b.grow*dt;if(b.fire){b.vx*=.985;b.vy*=.985;b.r+=14*dt}
   if(b.bnc>0){let w=0;if(b.x<4||b.x>W-4){b.vx*=-1;b.x=Math.max(4,Math.min(W-4,b.x));w=1}if(b.y<4||b.y>H-4){b.vy*=-1;b.y=Math.max(4,Math.min(H-4,b.y));w=1}if(w){b.bnc--;b.last=null;spark(b.x,b.y,b.c,4,150)}}
   for(const e of E)if(e.hp>0&&b.last!==e&&!(b.hit&&b.hit.has(e))&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+b.r){
-   e.hp-=b.d;e.fl=.08;spark(b.x,b.y,b.c,b.home?6:3);if(b.home){ring(b.x,b.y,P.ev[1]?45:24,b.c,.25);FX.push({k:'x',img:P.ev[1]?'fx_boom2':'fx_boom1',x:b.x,y:b.y,vx:0,vy:0,l:.3,ml:.3,sz:P.ev[1]?64:38});if(e.boss)shake(2)}if(!e.boss)e.y-=2;
+   e.hp-=b.d;e.fl=.08;spark(b.x,b.y,b.c,b.home?6:3);if(b.home&&!b.nano){ring(b.x,b.y,P.ev[1]?45:24,b.c,.25);FX.push({k:'x',img:P.ev[1]?'fx_boom2':'fx_boom1',x:b.x,y:b.y,vx:0,vy:0,l:.3,ml:.3,sz:P.ev[1]?64:38});if(e.boss)shake(2)}if(!e.boss)e.y-=2;
    if(b.bnc>0){b.bnc--;b.last=e;let t=null,bd=1e9;for(const o of E)if(o!==e&&o.hp>0){const d=Math.hypot(o.x-b.x,o.y-b.y);if(d<bd){bd=d;t=o}}const v=Math.hypot(b.vx,b.vy);if(t){const a=Math.atan2(t.y-b.y,t.x-b.x);b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v}else{b.vx*=-1;b.vy*=-1}ring(b.x,b.y,P.ev[4]?30:16,b.c,.2);b.l=Math.max(b.l,1.5);break}
    if(b.pierce>0){b.pierce--;(b.hit||(b.hit=new Set)).add(e)}else{b.dead=1;break}}}
  B=B.filter(b=>!b.dead&&b.l>0&&b.x>-30&&b.x<W+30&&b.y>-30&&b.y<H+30);
@@ -360,12 +364,12 @@ const WP0={blast:{n:'블래스터',d:'전방 연사 (줄기·피해 증가)',ev:
 const FW={n:[0,1,1,2,2,3],d:[0,3.2,3.8,4,4.6,5.2],sp:[0,.18,.22,.26,.3,.34]},WV={n:[0,1,1,2,2,3],d:[0,14,17,20,24,28],gr:[0,50,60,70,80,90]};
 const wp=()=>SH().wp||'blast';
 const EZ={n:[0,4,6,8,10,12],r:[0,140,160,180,200,230],d:[0,5,6,7,8,9],cd:[0,1.1,1.05,1,.95,.9]};let ZAP=[],HOLES=[];
-const BH={r:[0,60,68,76,85,95],d:[0,18,23,28,34,40]},RG={d:[0,40,52,64,78,92],cd:[0,2.4,2.3,2.2,2.1,2]},rg=()=>1+.1*P.pas[5];
+const BH={r:[0,60,68,76,85,95],d:[0,18,23,28,34,40]},RG={d:[0,40,52,64,78,92],cd:[0,2.4,2.3,2.2,2.1,2]},rg=()=>1+.1*P.pas[5],NS={n:[0,3,4,5,6,7],d:[0,6,7,8,9,10]};
 const AST=[l=>wp()=='fire'?[['갈래',FW.n[l]],['피해',FW.d[l]],['사거리',Math.round(100+l*12)]]:wp()=='wave'?[['파동',WV.n[l]],['피해',WV.d[l]],['확산',WV.gr[l]]]:[['줄기',WB.n0[l]],['피해',WB.d0[l]]],l=>[['발수',WB.n1[l]],['피해',WB.d1[l]]],l=>[['대상',EZ.n[l]],['범위',EZ.r[l]],['피해',EZ.d[l]]],
  l=>[['광선 폭',WB.w3[l]],['초당 피해',WB.d3[l]]],l=>[['발수',WB.n4[l]],['튕김',WB.b4[l]],['피해',WB.d4[l]]]];
 const PST=[l=>'공격 속도 +'+8*l+'%',l=>'이동 속도 +'+6*l+'%',l=>'최대 HP +'+Math.ceil(l/2),l=>'피해량 +'+8*l+'%',l=>'흡수 범위 +'+30*l+'%',l=>'범위 +'+10*l+'%',l=>'치명타 +'+6*l+'%',l=>(32-l*4)+'초마다 HP 1'];
-AST.push(l=>[['범위',BH.r[l]],['초당 피해',BH.d[l]]],l=>[['피해',RG.d[l]],['쿨',RG.cd[l]+'s']]);
-const AIC=['dart','missile','bring','pring','needle','borb','comet'],PIC=['⚡','🚀','🛡','💥','🧲','🌀','🎯','🧬'];
+AST.push(l=>[['범위',BH.r[l]],['초당 피해',BH.d[l]]],l=>[['피해',RG.d[l]],['쿨',RG.cd[l]+'s']],l=>[['개수',NS.n[l]],['피해',NS.d[l]]]);
+const AIC=['dart','missile','bring','pring','needle','borb','comet','dots'],PIC=['⚡','🚀','🛡','💥','🧲','🌀','🎯','🧬'];
 const pips=l=>`<span class="pip">${'●'.repeat(l)}<u>●</u><s>${'●'.repeat(MAXLV-l-1)}</s></span>`;
 function levelUp(){sfx('lvl');
  S.state='lvl';
