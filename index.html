@@ -241,7 +241,8 @@ function kill(e){
  if(e.boss||Math.random()<.005){const R=ri();let pool=R<5?[0,1,2,3]:[0,1,2,3,4,5];if(e.boss)pool=pool.slice(1); // 보스 드롭엔 수리 키트 없음
  IT.push({x:e.x,y:e.y,k:pool[Math.random()*pool.length|0]})}
  // 보스 경험치 = 다음 레벨까지 남은 양만큼 (정확히 1레벨업)
- const n=e.boss?12:1,bv=e.boss?Math.max(1,need()-P.xp)/12+.01:(ri()==0?.7:1); // 1-1 일반 몹 경험치 0.7배for(let i=0;i<n;i++)G.push({x:e.x+(Math.random()-.5)*e.r*2,y:e.y+(Math.random()-.5)*e.r*2,v:bv,b:e.boss});
+ const n=e.boss?12:1,bv=e.boss?Math.max(1,need()-P.xp)/12+.01:(ri()==0?.7:1); // 1-1 일반 몹 경험치 0.7배
+ for(let i=0;i<n;i++)G.push({x:e.x+(Math.random()-.5)*e.r*2,y:e.y+(Math.random()-.5)*e.r*2,v:bv,b:e.boss});
  if(e.boss){S.boss=null;EB.length=0;
   if(S.st==5&&S.rd==5&&!S.inf){S.inf=1;S.clear=3.5;msg('5-5 클리어! 무한 모드 돌입')}else{S.clear=2.5;msg('ROUND CLEAR')}}
 }
