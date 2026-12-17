@@ -309,7 +309,7 @@ function buildTabs(){const {sub}=MT(),nb=R.beats.length;
  const qg=t=>{const q=quant(t);return q?q[0]*sub+q[1]:null};let bnotes=[];
  notes.forEach((n,k)=>{const g=qg(n.t);if(g==null)return;let ge=qg(n.t+n.d);if(ge==null||ge<=g)ge=g+1;bnotes.push({g,ge,mm:n.mm,s:pos[k].s,f:pos[k].f})});
  bnotes.sort((a,b)=>a.g-b.g);bnotes=bnotes.filter((x,i)=>!i||x.g!=bnotes[i-1].g);
- for(let i=0;i<bnotes.length-1;i++){bnotes[i].ge=Math.min(bnotes[i].ge,bnotes[i+1].g);if(bnotes[i+1].g-bnotes[i].ge==1)bnotes[i].ge++}  // 한 칸짜리 틈은 메워서 읽기 쉽게
+ for(let i=0;i<bnotes.length-1;i++){bnotes[i].ge=Math.min(bnotes[i].ge,bnotes[i+1].g);if(sub==4&&bnotes[i+1].g-bnotes[i].ge==1)bnotes[i].ge++}  // 16분 한 칸짜리 틈은 메워서 읽기 쉽게 (x/8 박자의 8분쉼표는 그대로)
  TAB={gv,strum,bmap,bnotes,useStrum,shifted:notes.filter(n=>n.sh).length,diag,nb:notes.length};renderTabs()}
 const cell=v=>v==null||v<0?'---':v<10?'-'+v+'-':v+'-';
 function barText(j,kind,cur){const b=BARS[j],{sub}=MT(),n=(b[1]-b[0])*sub,g0=b[0]*sub;
@@ -362,7 +362,8 @@ const vkey=m=>{const w=m+12;return(keyFlat()?FLN:SHN)[w%12]+'/'+(Math.floor(w/12
 const DUR4={16:'w',12:'hd',8:'h',6:'qd',4:'q',3:'8d',2:'8',1:'16'},AL4={16:16,12:16,8:8,6:4,4:4,3:4,2:2,1:1};
 const DUR3={12:'wd',6:'hd',3:'qd',2:'q',1:'8'},AL3={12:12,6:6,3:3,2:3,1:1};
 function nsplit(p,len,n){const sub=MT().sub,D=sub==4?DUR4:DUR3,A=sub==4?AL4:AL3,vals=Object.keys(D).map(Number).sort((a,b)=>b-a),out=[];
- while(len>0){const v=vals.find(v=>v<=len&&p%A[v]==0&&p+v<=n)||1;out.push([p,v,D[v]]);p+=v;len-=v}return out}
+ const okp=(v,p)=>sub==4?(v==3?p%4<2:p%A[v]==0):(v==2?p%3<2:p%A[v]==0);   // 박 안에서 자연스러운 자리
+ while(len>0){const v=vals.find(v=>v<=len&&okp(v,p)&&p+v<=n)||1;out.push([p,v,D[v]]);p+=v;len-=v}return out}
 function barEvents(j){const b=BARS[j],sub=MT().sub,g0=b[0]*sub,n=(b[1]-b[0])*sub,ev=[];let cur=0;
  for(const x of TAB.bnotes){if(x.ge<=g0||x.g>=g0+n)continue;const s=Math.max(0,x.g-g0),e=Math.min(n,x.ge-g0);if(s<cur)continue;
   if(s>cur)nsplit(cur,s-cur,n).forEach(([p,v,d])=>ev.push({p,d,rest:1}));
