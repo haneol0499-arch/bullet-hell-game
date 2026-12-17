@@ -211,7 +211,6 @@ def analyze(jid, stems, sr0, force=None):
 
     def regroup3():                                # 8분음표를 박으로 잡았을 때 → 3개씩 묶어 점4분음표 박으로
         F = feats(fill(bt0)[0], 4); p, _ = phase_of(F['acc'], 3)
-        off = (p - (len(F['bt']) - len(bt0) - 0)) % 3 if False else 0
         k = int(np.argmin(np.abs(bt0 - F['bt'][p])))
         return bt0[k % 3::3]
 
@@ -365,22 +364,39 @@ def analyze(jid, stems, sr0, force=None):
 
 
 # ---------------------------------------------------------------- 작업 큐
+def load_stems(jid, names):
+    import soundfile as sf
+    stems, sr = {}, 44100
+    for k in names:
+        a, sr = sf.read(str(JOBS / jid / f'{k}.flac'), dtype='float32', always_2d=True)
+        stems[k] = a.mean(1)
+    return stems, sr
+
+
 def worker():
     while True:
         jid, kind, arg = Q.get()
         d = JOBS / jid
         try:
-            set_st(jid, state='running', stage='음원 가져오는 중', progress=0.02, error=None)
-            src, meta = fetch(jid, arg) if kind == 'url' else arg
-            set_st(jid, stage='오디오 변환 중', progress=0.1, title=meta['title'])
-            wav = d / 'mix.wav'; to_wav(src, wav)
-            stems, sr, names = separate(jid, wav)
-            res = analyze(jid, stems, sr)
-            res.update(meta); res['id'] = jid; res['stems'] = names
+            if kind == 'meter':                      # 박자만 다시 분석 (악기 분리는 재사용)
+                old = json.loads((d / 'result.json').read_text(encoding='utf-8'))
+                set_st(jid, state='running', stage='박자 다시 분석 중', progress=0.55, error=None)
+                stems, sr = load_stems(jid, old['stems'])
+                res = analyze(jid, stems, sr, force=arg)
+                for k in ('title', 'youtube', 'url', 'id', 'stems'):
+                    res[k] = old.get(k)
+            else:
+                set_st(jid, state='running', stage='음원 가져오는 중', progress=0.02, error=None)
+                src, meta = fetch(jid, arg) if kind == 'url' else arg
+                set_st(jid, stage='오디오 변환 중', progress=0.1, title=meta['title'])
+                wav = d / 'mix.wav'; to_wav(src, wav)
+                stems, sr, names = separate(jid, wav)
+                res = analyze(jid, stems, sr)
+                res.update(meta); res['id'] = jid; res['stems'] = names
+                for p in [wav, src]:
+                    p.unlink(missing_ok=True)
             (d / 'result.json').write_text(json.dumps(res, ensure_ascii=False), encoding='utf-8')
-            for p in [wav, src]:
-                p.unlink(missing_ok=True)
-            set_st(jid, state='done', stage='완료', progress=1.0, title=meta['title'], time=time.time())
+            set_st(jid, state='done', stage='완료', progress=1.0, title=res['title'], time=time.time())
         except Exception as e:
             traceback.print_exc()
             set_st(jid, state='error', error=f'{type(e).__name__}: {e}')
@@ -448,6 +464,15 @@ def job(jid: str):
     if st.get('state') == 'done':
         st['result'] = json.loads((JOBS / jid / 'result.json').read_text(encoding='utf-8'))
     return JSONResponse(st)
+
+
+@app.post('/api/jobs/{jid}/meter')
+def remeter(jid: str, meter: str = Form('auto')):
+    if not ID.match(jid) or STATUS.get(jid, {}).get('state') != 'done':
+        raise HTTPException(400, '분석이 끝난 곡만 바꿀 수 있어요')
+    set_st(jid, state='queued', stage='박자 다시 분석 대기 중', progress=0.5)
+    Q.put((jid, 'meter', meter if meter in METERS else None))
+    return {'id': jid}
 
 
 @app.delete('/api/jobs/{jid}')
