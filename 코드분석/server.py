@@ -229,11 +229,11 @@ def analyze(jid, stems, sr0, force=None):
         fam = {4: max(SC[4], SC[8]), 6: max(SC[6], SC[12]), 9: SC[9] - .15}
         f = max(fam, key=fam.get)
         if f == 4:
-            L = 4 if SC[4] > SC[8] + .15 else 8
+            L = 4 if SC[4] > SC[8] + .3 else 8
         elif f == 9:
             L = 9
         else:
-            L = 12 if SC[12] > SC[6] + .1 else 6
+            L = 12 if SC[12] > SC[6] + .6 else 6
         p, _ = contrast(accT, L)
         pr = np.array([dacc[(p + j)::L].mean() for j in range(L)])
         if L in (6, 12):
