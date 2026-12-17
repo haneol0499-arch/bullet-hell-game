@@ -282,6 +282,21 @@ def analyze(jid, stems, sr0, force=None):
             uniq[key] = h
     hits = sorted(uniq.values(), key=lambda h: h['t'])
 
+    # ---- 기타를 친 위치 (TAB용) → 박 + 세분 칸
+    def quant(t):
+        i = int(np.searchsorted(bt, t, 'right') - 1)
+        if i < 0:
+            return None
+        pl = (bt[i + 1] - bt[i]) if i + 1 < nb else per
+        s = int(round((t - bt[i]) / pl * sub))
+        if s >= sub:
+            i, s = i + 1, 0
+        return None if i >= nb else (i, s)
+    strum = []
+    if 'guitar' in S and rms(S['guitar']) > .05 * rms(mix):
+        og = librosa.onset.onset_detect(y=S['guitar'], sr=SR, hop_length=DH, units='time', delta=.1)
+        strum = [list(x) for x in sorted({quant(t) for t in og} - {None})]
+
     # ---- 코드
     set_st(jid, stage='코드 분석 중', progress=0.70)
     C, Cn = F['C'], F['Cn']
@@ -366,7 +381,7 @@ def analyze(jid, stems, sr0, force=None):
     level = {k: round(float(np.percentile(v, 90) / ref), 3) for k, v in R.items()}
 
     return {'duration': round(dur, 2), 'tempo': round(tempo, 1), 'key': [int(kr), kmode], 'phase': phase,
-            'meter': meter, 'acc': acc,
+            'meter': meter, 'acc': acc, 'strum': strum,
             'beats': [round(float(t), 3) for t in bt], 'chords': chords, 'drums': hits,
             'bass': {'notes': bass_notes}, 'vocals': vocal, 'parts': parts,
             'activity': {'hop': .25, 'stems': activity}, 'level': level}
