@@ -228,7 +228,8 @@ function kill(e){
  if(e.boss){S.hs=.6;S.wf=.7;for(let i=0;i<6;i++)boom(e.x+(Math.random()-.5)*120,e.y+(Math.random()-.5)*120,20);ring(e.x,e.y,400,'#fff',.8)}
  if(e.boss)IT.push({x:e.x,y:e.y-24,k:'chest'});
  if(e.boss||Math.random()<.005){const R=ri(),pool=R<5?[0,1,2,3]:[0,1,2,3,4,5];IT.push({x:e.x,y:e.y,k:pool[Math.random()*pool.length|0]})}
- const n=e.boss?20:1;for(let i=0;i<n;i++)G.push({x:e.x+(Math.random()-.5)*e.r*2,y:e.y+(Math.random()-.5)*e.r*2,v:e.boss?2:1});
+ // 보스 경험치 = 다음 레벨까지 남은 양만큼 (정확히 1레벨업)
+ const n=e.boss?12:1,bv=e.boss?Math.max(1,need()-P.xp)/12+.01:1;for(let i=0;i<n;i++)G.push({x:e.x+(Math.random()-.5)*e.r*2,y:e.y+(Math.random()-.5)*e.r*2,v:bv,b:e.boss});
  if(e.boss){S.boss=null;EB.length=0;
   if(S.st==5&&S.rd==5&&!S.inf){S.inf=1;S.clear=3.5;msg('5-5 클리어! 무한 모드 돌입')}else{S.clear=2.5;msg('ROUND CLEAR')}}
 }
@@ -422,7 +423,7 @@ function draw(){
  g.fillStyle='rgba(8,4,2,.45)';g.fillRect(0,0,W,H)}
  if(!P){g.restore();return}
  ADD();
- for(const q of G){dg(gl(q.v>1?'#fd3':'#3f8'),q.x,q.y,10);g.save();g.translate(q.x,q.y);g.rotate(T*3);g.fillStyle=q.v>1?'#ffa':'#afc';g.fillRect(-3,-3,6,6);g.restore()}
+ for(const q of G){dg(gl(q.b?'#fd3':'#3f8'),q.x,q.y,10);g.save();g.translate(q.x,q.y);g.rotate(T*3);g.fillStyle=q.b?'#ffa':'#afc';g.fillRect(-3,-3,6,6);g.restore()}
  // 레이저
  if(P.las>0){const ev=P.ev[3],w=(ev?32:WB.w3[P.atk[3]])*(1+Math.sin(T*60)*.15),c=ev?`hsl(${T*300%360|0},100%,60%)`:'#4ef';
   const lg=g.createLinearGradient(P.x-w,0,P.x+w,0);lg.addColorStop(0,'rgba(0,0,0,0)');lg.addColorStop(.5,c);lg.addColorStop(1,'rgba(0,0,0,0)');
