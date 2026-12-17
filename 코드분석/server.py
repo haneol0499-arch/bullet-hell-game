@@ -155,6 +155,9 @@ def transcribe(y, sr, fmin, fmax, onset=.5, frame=.3, min_ms=80):
 
 def mono(notes, f0m=None, hop_t=None):
     """동시에 한 음만: 거의 같이 시작한 음은 가장 낮은(근음) 것 하나, 겹치면 앞 음을 자름"""
+    if notes:                                        # 여린 잔향·배음 오검출 제거
+        mv = float(np.median([n['v'] for n in notes]))
+        notes = [n for n in notes if n['v'] >= .45 * mv and not (n['d'] < .11 and n['v'] < .65 * mv)]
     groups = []
     for n in sorted(notes, key=lambda n: n['t']):
         if groups and n['t'] - groups[-1][0]['t'] < .045:
