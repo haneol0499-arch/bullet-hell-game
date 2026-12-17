@@ -363,7 +363,8 @@ function levelUp(){sfx('lvl');
 function checkEvo(){const out=[];ATK.forEach((a,i)=>{if(P.atk[i]==MAXLV&&!P.ev[i]&&P.pas[a.p]>0){P.ev[i]=1;out.push(a);msg('진화! '+a.ev);S.wf=.6;shake(10);ring(P.x,P.y,260,'#fff',.8);ring(P.x,P.y,160,'#fc6',.6);spark(P.x,P.y,'#fd5',40,400)}});return out}
 // 보스 보물 상자: 보유 스킬을 랜덤으로 1~4회 강화 (1스테이지는 1~2회)
 function openChest(){sfx('chest');
- const early=ri()<5,n=1+Math.floor(Math.random()*(early?2:4)),res=[];
+ // 강화 횟수 확률: 1개 30% · 2개 40% · 3개 20% · 4개 10% (1스테이지는 최대 2개)
+ const early=ri()<5,rr=Math.random(),n0=rr<.1?4:rr<.3?3:rr<.7?2:1,n=early?Math.min(2,n0):n0,res=[];
  const aic=i=>`<img src="assets/p_${AIC[i]}.png">`;
  for(let k=0;k<n;k++){const pool=[];ATK.forEach((a,i)=>{if(P.atk[i]>0&&P.atk[i]<MAXLV)pool.push(['a',i])});PAS.forEach((q,i)=>{if(P.pas[i]>0&&P.pas[i]<MAXLV)pool.push(['p',i])});
   if(!pool.length){P.hp=P.mhp;res.push({ic:'❤',h:'보유 스킬이 모두 최대! HP 완전 회복'});break}
