@@ -205,6 +205,9 @@
     const strum = [...st].sort((a, b) => a - b).map(x => [Math.floor(x / 100), x % 100]);
     // 베이스: 받아 적은 음, 없으면 코드 근음
     let bass = bassNotes && bassNotes.length ? bassNotes : [];
+    // 그때 코드에 없는 짧은 음은 잘못 들은 것으로 보고 뺌
+    const tones = c => { const t = TYPES.find(x => x[0] == c[1]); return (t ? t[1] : [0, 4, 7]).map(x => (x + c[0]) % 12) };
+    bass = bass.filter(n => { const q = quant(n.t), c = q && chords[q[0]]; return !c || n.d >= .35 || tones(c).includes(n.m % 12) });
     if (!bass.length) chords.forEach((c, i) => { if (!c) return; const p = chords[i - 1]; if (p && p[0] == c[0] && p[1] == c[1] && bass.length) { bass[bass.length - 1].d = +(bt[i] + per - bass[bass.length - 1].t).toFixed(3); return } bass.push({ t: +bt[i].toFixed(3), d: +per.toFixed(3), m: 28 + ((c[0] - 4 + 12) % 12), v: 1 }) });
     // 음량 흐름
     const step = Math.round(.25 * fps), act = []; for (let f = 0; f < F.nF; f += step) { let m = 0; for (let g = f; g < Math.min(F.nF, f + step); g++) m = Math.max(m, F.rms[g]); act.push(m) }
@@ -237,6 +240,9 @@
       const L = out[out.length - 1]; if (L && L.t + L.d > n.t) L.d = n.t - L.t;
       out.push(n); i = j
     }
+    // 전체 음역에서 너무 벗어난 음은 옥타브를 옮겨 맞춤 (배음·저음 착각)
+    const med = out.map(n => n.m).sort((a, b) => a - b)[out.length >> 1];
+    for (const n of out) while (Math.abs(n.m - med) >= 9 && Math.abs(n.m + (n.m > med ? -12 : 12) - med) < Math.abs(n.m - med)) n.m += n.m > med ? -12 : 12;
     // 옥타브 튐 바로잡기 (앞뒤 음과 정확히 한 옥타브 차이면 앞뒤에 맞춤)
     for (let i = 0; i < out.length; i++) {
       const p = out[i - 1], q = out[i + 1], n = out[i];
