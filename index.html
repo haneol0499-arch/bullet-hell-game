@@ -109,7 +109,7 @@ function spawnEnemy(){
 function spawnBoss(){
  const last=S.rd==5;
  S.boss={boss:1,x:W/2,y:-60,r:last?40:30,c:last?'#f44':'#f90',ph:0,fc:1,pat:0,pt:0,age:0,
-  mhp:(300+ri()*110)*(last?1.8:1)};
+  mhp:(200+ri()*115)*(last?1.8:1)};
  S.boss.hp=S.boss.mhp;E.push(S.boss);msg(last?'STAGE BOSS!':'WARNING - BOSS');
 }
 function bossUpdate(e,dt){
