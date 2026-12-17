@@ -50,7 +50,7 @@ const PAS=[
  {n:'치명 렌즈',d:'치명타 확률 +6% (피해 2배)',lock:1},
  {n:'재생 나노봇',d:'일정 시간마다 HP 1 회복 (단계마다 주기 단축)',lock:2}];
 // 업적 (달성 시 위 lock 번호의 스킬 해금)
-const ACH=[{n:'첫 출격 완수',d:'1-5 클리어 (쉬움 · 약 5~7분)',k:'bst',g:2},{n:'정복자',d:'2-5 클리어 (보통 · 약 15분)',k:'bst',g:3},{n:'에이스 파일럿',d:'4-5 클리어 (어려움 · 약 30분)',k:'bst',g:5}];
+const ACH=[{n:'학살자',d:'적 누적 처치 300 (쉬움 · 약 5분)',k:'tk',g:300},{n:'보스 헌터',d:'보스 누적 처치 15 (보통 · 약 15분)',k:'tb',g:15},{n:'성장의 끝',d:'한 판에서 Lv 30 달성 (어려움 · 약 30분)',k:'blv',g:30}];
 const MAXSLOT=4,unl=o=>o.lock===undefined||SV.ach.includes(o.lock),achUn=i=>{const a=ATK.find(x=>x.lock===i),q=PAS.find(x=>x.lock===i);return`공격 ${a.n} + 패시브 ${q.n} (진화: ${a.ev})`};
 const MAXLV=5;
 // 레벨별 수치표 (index 0 = 미보유, 1~5 = 단계)
@@ -80,7 +80,7 @@ const RELICS=[
  {n:'위상 실드',d:'실드가 없으면 20초마다 실드 1 충전',c:'#4ef'}];
 const SV_KEY='bh_save_v1';
 let SV;try{SV=JSON.parse(localStorage.getItem(SV_KEY))}catch(e){}
-SV=Object.assign({coin:0,ships:[0],ship:0,relics:[],relic:-1,runs:0,tickets:0,vol:{m:.7,s:.8,b:.5},ach:[],tk:0,tb:0,bst:1,blv:1,te:0},SV||{});if(!SV.achV){SV.achV=2;SV.ach=[]}
+SV=Object.assign({coin:0,ships:[0],ship:0,relics:[],relic:-1,runs:0,tickets:0,vol:{m:.7,s:.8,b:.5},ach:[],tk:0,tb:0,bst:1,blv:1,te:0},SV||{});if(SV.achV!==3){SV.achV=3;SV.ach=[]}
 function checkAch(){const nw=[];if(S){S.newAch=S.newAch||[]}ACH.forEach((a,i)=>{if(!SV.ach.includes(i)&&SV[a.k]>=a.g){SV.ach.push(i);nw.push(i);if(S)S.newAch.push(i);if(S&&S.state!='menu')msg('🏆 업적: '+a.n+' — '+achUn(i)+' 해금!')}});if(nw.length)save();return nw}
 const save=()=>{try{localStorage.setItem(SV_KEY,JSON.stringify(SV))}catch(e){}};
 const SH=()=>SHIPS[SV.ship],RL=i=>SH().ab===i;
@@ -414,8 +414,8 @@ function openChest(){sfx('chest');
  <div class="gacha ${gold?'gold':''}" style="text-align:left;min-width:280px">${res.map((r,j)=>`<div class="cr" id="cr${j}"><div class="ic">❔</div><div class="ct">???</div></div>`).join('')}</div><button id="cb" disabled>공개 중...</button>`;
  ov.style.display='flex';let j=0;
  let done=0;const next=()=>{if(j>=res.length){setTimeout(()=>{const cb=document.getElementById('cb');if(!cb)return;done=1;cb.disabled=false;cb.textContent='계속 (Enter)'},1200);return}
-  const row=document.getElementById('cr'+j),ic=row.querySelector('.ic');row.classList.add('spin');let t=0;
-  const iv=setInterval(()=>{ic.innerHTML=all[t++%all.length];sfx('tick');if(t>9){clearInterval(iv);const r=res[j];ic.innerHTML=r.ic;row.querySelector('.ct').innerHTML=r.h;row.classList.remove('spin');row.classList.add(r.evo?'lock evo':'lock');sfx('lock');j++;setTimeout(next,250)}},55)};
+  const row=document.getElementById('cr'+j);if(!row)return;const ic=row.querySelector('.ic');row.classList.add('spin');let t=0;
+  const iv=setInterval(()=>{if(!row.isConnected){clearInterval(iv);return}ic.innerHTML=all[t++%all.length];sfx('tick');if(t>9){clearInterval(iv);const r=res[j];ic.innerHTML=r.ic;row.querySelector('.ct').innerHTML=r.h;row.classList.remove('spin');row.classList.add(r.evo?'lock evo':'lock');sfx('lock');j++;setTimeout(next,250)}},55)};
  setTimeout(next,350);
  document.getElementById('cb').onclick=()=>{if(!done)return;ov.style.display='none';S.state='play';
   ring(P.x,P.y,120,'#fd5',.5);spark(P.x,P.y,'#fd5',30,300);
