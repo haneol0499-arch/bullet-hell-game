@@ -91,7 +91,7 @@ pre.tb b.cur{background:var(--acc);color:#111;font-weight:700}
   <div id="printHead"></div>
   <div id="pG"><div class="hint">이 곡에 쓰인 코드 모양 (위에서 본 지판 · ●누르는 곳 · ○개방현 · x 안 치는 줄)</div><div class="diag" id="diag"></div>
    <div class="hint" style="margin-top:8px">위: 오선 악보(높은음자리표 8vb · 기타 표준대로 실제 소리보다 한 옥타브 높게 적음) · 아래: TAB(위에서부터 e·B·G·D·A·E줄, 숫자 = 프렛) · <b>x</b> = 고스트(뮤트) 노트 · 빨간 줄 = 지금 연주 위치 · 누르면 그 위치로</div><div id="scoreG" class="score"></div></div>
-  <div id="pB" hidden><div class="hint">위: 오선 악보(낮은음자리표 · 베이스 표준대로 한 옥타브 높게 적음) · 아래: TAB(위에서부터 G·D·A·E줄) · 한 번에 한 음만 · <b>x</b> = 고스트 노트 · 누르면 그 위치로</div><div id="scoreB" class="score"></div></div>
+  <div id="pB" hidden><div class="hint">위: 오선 악보(낮은음자리표 · 베이스 표준대로 한 옥타브 높게 적음) · 아래: TAB(위에서부터 G·D·A·E줄) · 음이 바뀌는 곳만 표시(같은 음 반복은 한 음으로) · 누르면 그 위치로</div><div id="scoreB" class="score"></div></div>
  </section>
 
  <section class="card"><h3>드럼 패턴 <small id="dbar"></small></h3><div class="dg" id="dg"></div></section>
@@ -337,7 +337,13 @@ function buildTabs(){const {sub}=MT(),nb=R.beats.length,qg=t=>{const q=quant(t);
    gev.push({g,ge:e,keys:v.f.map((f,s)=>f<0?null:{m:GT[s]+f,s,f}).filter(Boolean)})})}
  gev=withGhosts(gev,R.guitar&&R.guitar.ghost,p=>{let k=p?p.keys.filter(k=>k.s>=1&&k.s<=4):[];if(!k.length)k=[2,3,4].map(s=>({m:GT[s],s}));return k.slice(-3).map(x=>({m:x.m,s:x.s,f:'x'}))},qg);
  // ---- 베이스: 음은 그대로, 줄·프렛만 편한 자리로 (곡 전체를 보고 손 이동·줄 건너뛰기 최소), 한 번에 한 음만
- const notes=R.bass.notes.map(n=>{let m=n.m,sh=0;while(m<28){m+=12;sh++}while(m>63){m-=12;sh--}return{...n,mm:m,sh}});
+ // 음이 '바뀌는 지점'만: 같은 음이 이어지면(사이 틈이 1박 미만) 한 음으로 합치고, 다음 음이 나올 때까지 길게
+ const per=R.beats.length>1?(R.beats[R.beats.length-1]-R.beats[0])/(R.beats.length-1):.5,notes=[];
+ for(const n0 of [...R.bass.notes].sort((a,b)=>a.t-b.t)){let m=n0.m,sh=0;while(m<28){m+=12;sh++}while(m>63){m-=12;sh--}
+  const L=notes[notes.length-1];
+  if(L&&L.mm==m&&n0.t-(L.t+L.d)<per){L.d=Math.max(L.d,n0.t+n0.d-L.t);continue}
+  if(L&&n0.t-(L.t+L.d)<per)L.d=n0.t-L.t;                   // 짧은 틈은 쉼표 대신 앞 음을 이어서
+  notes.push({...n0,mm:m,sh})}
  const C=notes.map(n=>{const o=[];BT.forEach((b,s)=>{const f=n.mm-b;if(f>=0&&f<=20)o.push({s,f})});return o});
  const pos=viterbi(C,p=>.04*p.f+(p.f>12?.15*(p.f-12):0)-(p.f==0?.05:0),(u,v,i)=>{
   const gap=Math.max(0,notes[i].t-(notes[i-1].t+notes[i-1].d));let mv=0;
@@ -346,8 +352,7 @@ function buildTabs(){const {sub}=MT(),nb=R.beats.length,qg=t=>{const q=quant(t);
  let bn=[];
  notes.forEach((n,k)=>{const g=qg(n.t);if(g==null)return;let ge=qg(n.t+n.d);if(ge==null||ge<=g)ge=g+1;bn.push({g,ge,keys:[{m:n.mm,s:pos[k].s,f:pos[k].f}]})});
  bn.sort((a,b)=>a.g-b.g);bn=bn.filter((x,i)=>!i||x.g!=bn[i-1].g);
- for(let i=0;i<bn.length-1;i++){bn[i].ge=Math.min(bn[i].ge,bn[i+1].g);if(sub==4&&bn[i+1].g-bn[i].ge==1)bn[i].ge++}  // 16분 한 칸 틈은 메워서 읽기 쉽게
- bn=withGhosts(bn,R.bass.ghost,p=>{const k=p?p.keys[0]:{m:33,s:1};return[{m:k.m,s:k.s,f:'x'}]},qg);
+ for(let i=0;i<bn.length-1;i++)bn[i].ge=Math.min(bn[i].ge,bn[i+1].g);   // 한 번에 한 음 (고스트 노트는 베이스에선 생략)
  TAB={gv,diag,gmode,ev:{g:gev,b:bn},shifted:notes.filter(n=>n.sh).length,nb:notes.length,
   gh:{g:gev.filter(e=>e.ghost).length,b:bn.filter(e=>e.ghost).length}};renderTabs()}
 const cell=v=>v==null||v<0?'---':v==='x'?'-x-':v<10?'-'+v+'-':v+'-';
@@ -370,7 +375,7 @@ function renderTabs(){if(!TAB)return;
  SCS.g.dirty=SCS.b.dirty=true;tabInfo();renderScore(curKind())}
 function tabInfo(){const k=curKind(),gh=TAB.gh[k]?` · 고스트 노트 ${TAB.gh[k]}개(x)`:'';
  $('tabInfo').textContent=k=='b'
-  ?`4현 베이스(EADG) · 음 ${TAB.nb}개 · 한 번에 한 음만 · 손 이동이 가장 적은 자리로 배치${TAB.shifted?` · 4현보다 낮은 음 ${TAB.shifted}개는 한 옥타브 위로`:''}${gh}`
+  ?`4현 베이스(EADG) · 음이 바뀌는 지점만 ${TAB.nb}개 · 한 번에 한 음만 · 손 이동이 가장 적은 자리로 배치${TAB.shifted?` · 4현보다 낮은 음 ${TAB.shifted}개는 한 옥타브 위로`:''}${gh}`
   :({notes:'기타 트랙의 음을 하나하나 받아 적어 운지까지 배치',strum:'기타 트랙에서 실제로 친 위치에 코드 모양을 표시',beat:'기타 소리가 거의 없어 박마다 치는 코드 반주로 만들었어요'})[TAB.gmode]+' · 표준 튜닝(EADGBE)'+gh}
 $('tbG').onclick=()=>{$('pG').hidden=false;$('pB').hidden=true;$('tbG').classList.add('on');$('tbB').classList.remove('on');tabInfo();renderScore('g')};
 $('tbB').onclick=()=>{$('pG').hidden=true;$('pB').hidden=false;$('tbB').classList.add('on');$('tbG').classList.remove('on');tabInfo();renderScore('b')};
