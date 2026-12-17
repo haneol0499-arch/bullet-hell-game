@@ -130,6 +130,79 @@ def to_notes(f0, voiced, gate, hop_t, onset_frames, min_d):
     return notes, m
 
 
+_BP = {}
+
+
+def transcribe(y, sr, fmin, fmax, onset=.5, frame=.3, min_ms=80):
+    """Basic Pitch(Spotify)로 음 하나하나 받아 적기 → [{t,d,m,v}] (여러 음 동시 가능)"""
+    import logging, tempfile, soundfile as sf
+    logging.getLogger().setLevel(logging.ERROR)
+    from basic_pitch.inference import predict, Model
+    from basic_pitch import ICASSP_2022_MODEL_PATH
+    if 'm' not in _BP:
+        _BP['m'] = Model(ICASSP_2022_MODEL_PATH)
+    fd, tmp = tempfile.mkstemp(suffix='.wav'); os.close(fd)
+    try:
+        sf.write(tmp, y.astype(np.float32), sr)
+        _, _, ev = predict(tmp, _BP['m'], onset_threshold=onset, frame_threshold=frame, minimum_note_length=min_ms,
+                           minimum_frequency=fmin, maximum_frequency=fmax, melodia_trick=True)
+    finally:
+        os.remove(tmp)
+    out = [{'t': round(float(s), 3), 'd': round(float(e - s), 3), 'm': int(p), 'v': round(float(a), 2)}
+           for s, e, p, a, _ in ev if e - s > .03]
+    return sorted(out, key=lambda n: (n['t'], n['m']))
+
+
+def mono(notes, f0m=None, hop_t=None):
+    """동시에 한 음만: 거의 같이 시작한 음은 가장 낮은(근음) 것 하나, 겹치면 앞 음을 자름"""
+    groups = []
+    for n in sorted(notes, key=lambda n: n['t']):
+        if groups and n['t'] - groups[-1][0]['t'] < .045:
+            groups[-1].append(n)
+        else:
+            groups.append([n])
+    out = []
+    for g in groups:
+        vmax = max(x['v'] for x in g)
+        n = dict(min([x for x in g if x['v'] >= .45 * vmax], key=lambda x: x['m']))
+        if f0m is not None:                          # pyin과 옥타브 비교 (배음을 근음으로 착각하는 것 방지)
+            a, b = int(n['t'] / hop_t), int((n['t'] + n['d']) / hop_t) + 1
+            seg = f0m[a:b]; seg = seg[np.isfinite(seg)]
+            if len(seg) >= 3:
+                pm = int(np.round(np.median(seg)))
+                if abs(pm - n['m']) in (12, 24) or abs(pm - n['m']) == 1:
+                    n['m'] = pm
+        if out and out[-1]['t'] + out[-1]['d'] > n['t']:
+            out[-1]['d'] = round(n['t'] - out[-1]['t'], 3)
+        out.append(n)
+    return [n for n in out if n['d'] >= .04]
+
+
+def ghosts(y, sr, notes, tol, thr, flat=None):
+    """음정 없이 '틱' 하는 소리(뮤트·고스트 노트): 어택은 있는데 음이 안 잡힌 곳"""
+    import librosa
+    hop = 256
+    env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
+    ons = librosa.onset.onset_detect(onset_envelope=env, sr=sr, hop_length=hop, units='frames', delta=.15)
+    if not len(ons):
+        return []
+    rmsf = librosa.feature.rms(y=y, hop_length=hop)[0]; ref = np.percentile(rmsf, 95) + 1e-9
+    fl = librosa.feature.spectral_flatness(y=y, hop_length=hop)[0] if flat else None
+    starts = np.array(sorted(n['t'] for n in notes)) if notes else np.zeros(0)
+    emax = np.percentile(env[ons], 90) + 1e-9
+    out = []
+    for f in ons:
+        t = f * hop / sr
+        if len(starts) and np.min(np.abs(starts - t)) < tol:
+            continue
+        if env[f] < thr * emax or rmsf[min(f + 2, len(rmsf) - 1)] < .08 * ref:
+            continue
+        if fl is not None and np.mean(fl[f:f + 4]) < flat:
+            continue
+        out.append(round(float(t), 3))
+    return out
+
+
 def bsync(X, bounds, agg=np.median):          # 구간 [b_i, b_i+1) 별로 모으기 (항상 len(bounds)-1 칸)
     X = np.atleast_2d(X); n = X.shape[1]; out = np.zeros((X.shape[0], len(bounds) - 1))
     for i in range(len(bounds) - 1):
@@ -344,7 +417,32 @@ def analyze(jid, stems, sr0, force=None):
     f0, vf, _ = librosa.pyin(yb, fmin=30, fmax=400, sr=BS, frame_length=2048, hop_length=BH)
     gr = librosa.feature.rms(y=yb, frame_length=2048, hop_length=BH)[0]
     on = librosa.onset.onset_detect(y=yb, sr=BS, hop_length=BH)
-    bass_notes, _ = to_notes(f0, vf, gr > .12 * np.percentile(gr, 95), BH / BS, on, .06)
+    bass_notes, f0m = to_notes(f0, vf, gr > .12 * np.percentile(gr, 95), BH / BS, on, .06)
+    bass_ghost = []
+    if rms(S['bass']) > .03 * rms(mix):
+        set_st(jid, stage='베이스 음 받아 적는 중 (Basic Pitch)', progress=0.78)
+        try:
+            bp = transcribe(yb, BS, 28, 420, onset=.45, frame=.3, min_ms=60)
+            bpm_ = mono(bp, f0m, BH / BS)
+            if len(bpm_) >= .5 * len(bass_notes):
+                bass_notes = bpm_
+        except Exception:
+            traceback.print_exc()
+        bass_notes = mono([{**n, 'v': n.get('v', 1)} for n in bass_notes])   # 어떤 경우든 한 번에 한 음
+        bass_ghost = ghosts(yb, BS, bass_notes, .08, .5)
+    else:
+        bass_notes = []
+
+    # ---- 기타 음 (여러 음 동시) + 고스트 노트
+    guitar = {'notes': [], 'ghost': []}
+    if 'guitar' in S and rms(S['guitar']) > .05 * rms(mix):
+        set_st(jid, stage='기타 음 받아 적는 중 (Basic Pitch)', progress=0.81)
+        try:
+            gn = transcribe(S['guitar'], SR, 75, 1400, onset=.5, frame=.3, min_ms=70)
+            guitar['notes'] = [n for n in gn if 40 <= n['m'] <= 88]
+        except Exception:
+            traceback.print_exc()
+        guitar['ghost'] = ghosts(S['guitar'], SR, guitar['notes'], .06, .45, flat=.12)
 
     # ---- 보컬 멜로디
     set_st(jid, stage='보컬 멜로디 추적 중', progress=0.84)
