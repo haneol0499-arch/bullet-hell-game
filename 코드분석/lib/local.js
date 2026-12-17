@@ -244,7 +244,12 @@
     const med = out.map(n => n.m).sort((a, b) => a - b)[out.length >> 1];
     for (const n of out) while (Math.abs(n.m - med) >= 9 && Math.abs(n.m + (n.m > med ? -12 : 12) - med) < Math.abs(n.m - med)) n.m += n.m > med ? -12 : 12;
     // 옥타브 튐 바로잡기 (앞뒤 음과 정확히 한 옥타브 차이면 앞뒤에 맞춤)
-    for (let i = 1; i < out.length; i++) { const p = out[i - 1], n = out[i]; if (n.m % 12 == p.m % 12 && n.m != p.m && n.t - (p.t + p.d) < .5) n.m = p.m }   // 같은 음이 이어지면 같은 옥타브로
+    for (let i = 0; i < out.length;) {     // 같은 음이 이어지는 구간은 가장 많이 나온 옥타브로 통일
+      let j = i + 1; while (j < out.length && out[j].m % 12 == out[i].m % 12 && out[j].t - (out[j - 1].t + out[j - 1].d) < .5) j++;
+      const cnt = {}; for (let k = i; k < j; k++) cnt[out[k].m] = (cnt[out[k].m] || 0) + 1;
+      const best = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || Math.abs(a - med) - Math.abs(b - med))[0];
+      for (let k = i; k < j; k++) out[k].m = best; i = j
+    }
     for (let i = 0; i < out.length; i++) {
       const p = out[i - 1], q = out[i + 1], n = out[i];
       if (p && q && p.m == q.m && Math.abs(n.m - p.m) == 12) n.m = p.m;
