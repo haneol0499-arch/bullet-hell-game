@@ -181,12 +181,12 @@
     // 조성 = 코드들이 그 조의 기본 화음에 얼마나 들어맞나 + 으뜸화음 비중 + 음 분포
     const simp = c => [c[0], c[1].startsWith('m') && c[1] != 'maj7' ? 'm' : c[1] == 'dim' ? 'dim' : ''];
     const DIA = { major: [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm'], [11, 'dim']], minor: [[0, 'm'], [2, 'dim'], [3, ''], [5, 'm'], [7, 'm'], [7, ''], [8, ''], [10, '']] };
-    const act = chords.filter(Boolean).map(simp), first = act[0], last = act[act.length - 1];
+    const cs = chords.filter(Boolean).map(simp), first = cs[0], last = cs[cs.length - 1];
     let kb = [-9, 0, 'major'];
     for (let r = 0; r < 12; r++) for (const [pf, md] of [[KMAJ, 'major'], [KMIN, 'minor']]) {
       const dia = DIA[md].map(([x, t]) => ((x + r) % 12) + t), ton = r + (md == 'minor' ? 'm' : ''), is = c => c && c[0] + c[1] == ton;
-      const fit = act.length ? act.filter(c => dia.includes(c[0] + c[1])).length / act.length : 0;
-      const tshare = act.length ? act.filter(is).length / act.length : 0;
+      const fit = cs.length ? cs.filter(c => dia.includes(c[0] + c[1])).length / cs.length : 0;
+      const tshare = cs.length ? cs.filter(is).length / cs.length : 0;
       const sc = fit + .5 * tshare + .15 * is(first) + .15 * is(last) + .2 * corr(pf.map((_, p) => pf[(p - r + 12) % 12]), prof);
       if (sc > kb[0]) kb = [sc, r, md]
     }
