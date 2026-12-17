@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>코드 따기 — 듣고 코드 찾아주는 사이트</title>
+<style>
+:root{--bg:#10121a;--card:#181c28;--ink:#eef0f6;--mute:#8c95aa;--acc:#ffb703;--acc2:#ff7a59;--line:#272d3d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic",system-ui,sans-serif;display:flex;justify-content:center;padding:20px 14px 60px}
+main{width:100%;max-width:760px}
+h1{font-size:1.4rem;margin:6px 0 4px}.sub{color:var(--mute);font-size:.9rem;margin-bottom:14px}
+.tabs{display:flex;gap:6px;background:#0b0d14;padding:5px;border-radius:14px}
+.tabs button{flex:1;background:transparent;color:var(--mute);box-shadow:none}
+.tabs button.on{background:var(--card);color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 18px;background:linear-gradient(90deg,var(--acc2),var(--acc));color:#111;cursor:pointer}
+button.sec{background:#2a3144;color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.on{border-color:var(--acc);color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+label{color:var(--mute);font-size:.88rem;display:flex;gap:6px;align-items:center}
+.hint{color:var(--mute);font-size:.82rem;line-height:1.6}
+audio{width:100%;margin-top:12px}
+.big{font-size:clamp(3rem,18vw,6rem);font-weight:800;text-align:center;min-height:1.2em;color:var(--acc)}
+.bars{display:flex;gap:4px;align-items:flex-end;height:60px;margin-top:8px}
+.bars div{flex:1;background:#2a3144;border-radius:4px 4px 0 0;position:relative;transition:height .08s}
+.bars div span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:.7rem;color:var(--mute)}
+.grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ch{min-width:64px;padding:8px 10px;border-radius:10px;background:#0f1320;border:1px solid var(--line);text-align:center;cursor:pointer}
+.ch b{display:block;font-size:1.1rem}.ch small{color:var(--mute);font-size:.7rem}
+.ch.now{background:var(--acc);color:#111;border-color:var(--acc)}.ch.now small{color:#333}
+.ch.n b{color:#555}
+#prog{height:6px;background:#0b0d14;border-radius:9px;overflow:hidden;margin-top:10px;display:none}#prog div{height:100%;width:0;background:var(--acc)}
+.err{color:#ff7b7b}
+</style></head><body>
+<main>
+<h1>🎸 코드 따기</h1>
+<div class="sub">소리를 듣고 어떤 코드가 나오는지 찾아줘요. 곡 파일을 올리거나, 마이크로 직접 연주해 보세요.</div>
+<nav class="tabs"><button id="t1" class="on">🎧 파일 분석</button><button id="t2">🎤 마이크 실시간</button></nav>
+
+<section id="p1">
+ <div class="card">
+  <div class="drop" id="drop">여기에 음악 파일(mp3·wav·m4a 등)을 끌어다 놓거나 눌러서 선택<input type="file" id="file" accept="audio/*" hidden></div>
+  <div class="row"><label><input type="checkbox" id="ext"> 7th 코드도 찾기 (7, m7, maj7)</label>
+   <label><input type="checkbox" id="flat"> ♭ 표기</label>
+   <label>민감도 <input type="range" id="sens" min="0" max="100" value="50"></label></div>
+  <div id="prog"><div></div></div><div class="hint" id="st1"></div>
+  <audio id="au" controls hidden></audio>
+ </div>
+ <div class="card" id="resCard" hidden>
+  <div class="row" style="margin:0;justify-content:space-between"><b>코드 진행</b><div><button class="sec" id="copy">텍스트 복사</button></div></div>
+  <div class="hint">코드를 누르면 그 위치부터 재생돼요. 재생 중에는 지금 코드가 노란색으로 표시돼요.</div>
+  <div class="grid" id="grid"></div>
+ </div>
+</section>
+
+<section id="p2" hidden>
+ <div class="card">
+  <div class="big" id="live">–</div>
+  <div class="bars" id="bars"></div>
+  <div class="row" style="margin-top:28px"><button id="mic">마이크 시작</button><label><input type="checkbox" id="flat2"> ♭ 표기</label><label><input type="checkbox" id="ext2"> 7th 포함</label></div>
+  <div class="hint" id="st2">기타·피아노처럼 화음이 나는 악기를 마이크 가까이에서 연주해 보세요. 이어폰을 끼면 더 정확해요.</div>
+  <div class="grid" id="hist"></div>
+ </div>
+</section>
+
+<div class="hint" style="margin-top:18px">※ 소리 분석으로 추정한 결과라 100% 정확하진 않아요. 드럼·보컬이 큰 곡이나 복잡한 코드는 틀릴 수 있으니 참고용으로 써 주세요. 모든 분석은 내 브라우저 안에서만 이뤄지고 파일은 어디로도 전송되지 않아요.</div>
+</main>
+<script>
+// ===================== 분석 엔진 =====================
+const NS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],NF=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const TYPES=[{s:'',iv:[0,4,7],b:0},{s:'m',iv:[0,3,7],b:0},{s:'7',iv:[0,4,7,10],b:.07},{s:'m7',iv:[0,3,7,10],b:.07},{s:'maj7',iv:[0,4,7,11],b:.09}];
+const TW=[1,.85,.9,.6]; // 근음/3음/5음/7음 가중치
+function templates(n){const out=[];
+ for(let r=0;r<12;r++)for(let t=0;t<n;t++){const v=new Float32Array(12);TYPES[t].iv.forEach((iv,k)=>v[(r+iv)%12]=TW[k]);
+  const L=Math.hypot(...v);for(let i=0;i<12;i++)v[i]/=L;out.push({r,t,v,b:TYPES[t].b})}return out}
+function fft(re,im){const n=re.length;
+ for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){let x=re[i];re[i]=re[j];re[j]=x;x=im[i];im[i]=im[j];im[j]=x}}
+ for(let len=2;len<=n;len<<=1){const ang=-2*Math.PI/len,wr=Math.cos(ang),wi=Math.sin(ang),h=len>>1;
+  for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<h;k++){const a=i+k,b=a+h,tr=re[b]*cr-im[b]*ci,ti=re[b]*ci+im[b]*cr;
+   re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti;const nr=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nr}}}}
+// 크기 스펙트럼 → 12음 크로마
+function chroma(mag,sr,N,fmin=90,fmax=2200){const c=new Float32Array(12);
+ for(let k=Math.ceil(fmin*N/sr);k<=Math.floor(fmax*N/sr)&&k<mag.length;k++){const f=k*sr/N,m=69+12*Math.log2(f/440),pc=((Math.round(m)%12)+12)%12;c[pc]+=Math.sqrt(mag[k])}
+ return c}
+function score(c,T){let n=0;for(let i=0;i<12;i++)n+=c[i]*c[i];n=Math.sqrt(n)||1;
+ return T.map(t=>{let d=0;for(let i=0;i<12;i++)d+=c[i]*t.v[i];return d/n-t.b})}
+// 파일 전체 분석: 프레임별 크로마 → 비터비로 부드럽게 연결
+function analyze(x,sr,{ext=false,sens=.5,onProg}={}){
+ const N=8192,hop=2048,T=templates(ext?5:2),win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1));
+ const re=new Float32Array(N),im=new Float32Array(N),mag=new Float32Array(N/2),F=[];
+ for(let p=0;p+N<=x.length;p+=hop){for(let i=0;i<N;i++){re[i]=x[p+i]*win[i];im[i]=0}fft(re,im);
+  let e=0;for(let k=0;k<N/2;k++){mag[k]=Math.hypot(re[k],im[k]);e+=mag[k]}
+  F.push({c:chroma(mag,sr,N),e});if(onProg&&F.length%40==0)onProg(p/x.length)}
+ if(!F.length)return[];
+ // 이웃 프레임 평균(잡음 줄이기)
+ const sm=F.map((f,i)=>{const c=new Float32Array(12);for(let d=-1;d<=1;d++){const g=F[Math.min(F.length-1,Math.max(0,i+d))];for(let k=0;k<12;k++)c[k]+=g.c[k]}return{c,e:f.e}});
+ const es=F.map(f=>f.e).sort((a,b)=>a-b),thr=es[Math.floor(es.length*.9)]*.12;
+ const lam=.15+(1-sens)*1.1,beta=4;let dp=new Float32Array(T.length),back=[];
+ const sc=sm.map(f=>f.e<thr?new Array(T.length).fill(0):score(f.c,T));
+ for(let i=0;i<sc.length;i++){let bi=0;for(let s=1;s<T.length;s++)if(dp[s]>dp[bi])bi=s;const best=dp[bi],nd=new Float32Array(T.length),bk=new Int16Array(T.length);
+  for(let s=0;s<T.length;s++){if(dp[s]>=best-lam){nd[s]=dp[s];bk[s]=s}else{nd[s]=best-lam;bk[s]=bi}nd[s]+=beta*sc[i][s]}dp=nd;back.push(bk)}
+ let s=0;for(let k=1;k<T.length;k++)if(dp[k]>dp[s])s=k;const path=new Array(sc.length);
+ for(let i=sc.length-1;i>=0;i--){path[i]=s;s=back[i][s]}
+ const segs=[],ft=i=>Math.max(0,(i*hop+N/2-hop/2)/sr);
+ for(let i=0;i<path.length;i++){const sil=sm[i].e<thr,id=sil?-1:path[i],last=segs[segs.length-1];
+  if(last&&last.id==id)continue;segs.push({id,t:i?ft(i):0,r:sil?null:T[path[i]].r,ty:sil?null:T[path[i]].t})}
+ for(let i=0;i<segs.length;i++)segs[i].end=i+1<segs.length?segs[i+1].t:x.length/sr;
+ return segs.filter(g=>g.end-g.t>=.15||g.id==-1)}
+const cname=(g,flat)=>g.r==null?'—':(flat?NF:NS)[g.r]+TYPES[g.ty].s;
+if(typeof module!=='undefined')module.exports={analyze,cname,chroma,score,templates,fft};
+</script>
+<script>
+// ===================== 화면 =====================
+const $=id=>document.getElementById(id);
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+function tab(n){$('p1').hidden=n!=1;$('p2').hidden=n!=2;$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2);if(n==1)micStop()}
+
+// ----- 파일 분석 -----
+let samples=null,sr=0,SEGS=[],raf=0;
+const drop=$('drop');drop.onclick=()=>$('file').click();
+$('file').onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');e.dataTransfer.files[0]&&load(e.dataTransfer.files[0])};
+async function load(f){
+ $('st1').className='hint';$('st1').textContent='파일을 읽는 중...';$('resCard').hidden=true;
+ try{
+  const buf=await f.arrayBuffer(),ac=new (window.AudioContext||window.webkitAudioContext)(),dec=await ac.decodeAudioData(buf);ac.close();
+  const R=11025,off=new OfflineAudioContext(1,Math.ceil(dec.duration*R),R),src=off.createBufferSource();src.buffer=dec;src.connect(off.destination);src.start();
+  const out=await off.startRendering();samples=out.getChannelData(0);sr=R;
+  $('au').src=URL.createObjectURL(f);$('au').hidden=false;run();
+ }catch(e){$('st1').className='hint err';$('st1').textContent='파일을 읽지 못했어요: '+e.message}
+}
+async function run(){
+ if(!samples)return;$('prog').style.display='block';$('st1').textContent='코드를 분석하는 중...';
+ await new Promise(r=>setTimeout(r,30));
+ SEGS=analyze(samples,sr,{ext:$('ext').checked,sens:$('sens').value/100,onProg:p=>{$('prog').firstChild.style.width=(p*100)+'%'}});
+ $('prog').style.display='none';$('st1').textContent=`분석 완료 · 코드 ${SEGS.filter(g=>g.r!=null).length}개 구간`;render();
+}
+function render(){
+ const flat=$('flat').checked;$('resCard').hidden=false;
+ $('grid').innerHTML=SEGS.map((g,i)=>`<div class="ch ${g.r==null?'n':''}" data-i="${i}"><b>${cname(g,flat)}</b><small>${fmt(g.t)}</small></div>`).join('');
+ $('grid').querySelectorAll('.ch').forEach(el=>el.onclick=()=>{const g=SEGS[el.dataset.i];$('au').currentTime=g.t;$('au').play()});
+ cancelAnimationFrame(raf);tick();
+}
+function tick(){const t=$('au').currentTime;let now=-1;for(let i=0;i<SEGS.length;i++)if(t>=SEGS[i].t&&t<SEGS[i].end){now=i;break}
+ $('grid').querySelectorAll('.ch').forEach((el,i)=>{const on=i==now;if(el.classList.contains('now')!=on){el.classList.toggle('now',on);if(on&&!$('au').paused)el.scrollIntoView({block:'nearest',behavior:'smooth'})}});
+ raf=requestAnimationFrame(tick)}
+['ext','sens'].forEach(k=>$(k).onchange=run);$('flat').onchange=render;
+$('copy').onclick=()=>{const flat=$('flat').checked;const txt=SEGS.filter(g=>g.r!=null).map(g=>`${fmt(g.t)}  ${cname(g,flat)}`).join('\n');navigator.clipboard.writeText(txt);$('copy').textContent='복사됨 ✔';setTimeout(()=>$('copy').textContent='텍스트 복사',1500)};
+
+// ----- 마이크 실시간 -----
+let mic=null,lastName='',avg=new Float32Array(12);
+$('bars').innerHTML=NS.map(n=>`<div style="height:2px"><span>${n}</span></div>`).join('');
+$('mic').onclick=()=>mic?micStop():micStart();
+async function micStart(){
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=0;
+  ac.createMediaStreamSource(stream).connect(an);
+  mic={stream,ac,an,iv:setInterval(micTick,110),buf:new Float32Array(an.frequencyBinCount),peak:1e-3};
+  $('mic').textContent='마이크 끄기';$('st2').textContent='듣는 중... 코드를 연주해 보세요.';$('hist').innerHTML='';lastName='';avg=new Float32Array(12);
+ }catch(e){$('st2').className='hint err';$('st2').textContent='마이크를 쓸 수 없어요: '+e.message}
+}
+function micStop(){if(!mic)return;clearInterval(mic.iv);mic.stream.getTracks().forEach(t=>t.stop());mic.ac.close();mic=null;$('mic').textContent='마이크 시작';$('live').textContent='–';$('st2').className='hint';$('st2').textContent='멈췄어요.'}
+function micTick(){
+ const {an,ac,buf}=mic;an.getFloatFrequencyData(buf);
+ const mag=new Float32Array(buf.length);let e=0;for(let k=0;k<buf.length;k++){mag[k]=Math.pow(10,buf[k]/20);e+=mag[k]}
+ mic.peak=Math.max(mic.peak*.995,e);const quiet=e<mic.peak*.15||e<.02;
+ const c=chroma(mag,ac.sampleRate,an.fftSize,90,2200),mx=Math.max(...c)||1;
+ for(let i=0;i<12;i++)avg[i]=avg[i]*.55+(quiet?0:c[i]/mx)*.45;
+ const bars=$('bars').children;for(let i=0;i<12;i++)bars[i].style.height=Math.max(2,avg[i]*60)+'px';
+ if(quiet||Math.max(...avg)<.2){$('live').textContent='–';return}
+ const T=templates($('ext2').checked?5:2),s=score(avg,T),bi=s.indexOf(Math.max(...s)),g={r:T[bi].r,ty:T[bi].t},name=cname(g,$('flat2').checked);
+ $('live').textContent=name;
+ if(name!=lastName){lastName=name;const d=document.createElement('div');d.className='ch';d.innerHTML=`<b>${name}</b>`;$('hist').appendChild(d);while($('hist').children.length>24)$('hist').firstChild.remove()}
+}
+</script></body></html>
