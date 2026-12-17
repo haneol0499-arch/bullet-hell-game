@@ -284,7 +284,7 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
  // 라운드 진행
  if(S.clear>0){if((S.clear-=dt)<=0)nextRound()}
  else if(!S.boss){S.t+=dt;
-  if(S.t<30){if((S.spawn-=dt)<=0){S.spawn=Math.max(.2,.7-dif()*.015)/.7;spawnEnemy()}}else spawnBoss()}
+  if(S.t<30){if((S.spawn-=dt)<=0){S.spawn=Math.max(.2,.7-dif()*.015)/.7/(ri()>=2?1.5:1);spawnEnemy()}}else spawnBoss()}
  // 적
  for(const e of E){e.age+=dt;if(e.fl>0)e.fl-=dt;
   if(e.boss)bossUpdate(e,dt);
@@ -413,11 +413,11 @@ function openChest(){sfx('chest');
  S.state='chest';ov.innerHTML=`<h2 class="${gold?'gold':''}">${gold?'🌟 황금 보물 상자! 🌟':'📦 보스 보물 상자'}</h2><p class="hint">랜덤 스킬 강화 <b style="color:#fd5">×${n}</b></p>
  <div class="gacha ${gold?'gold':''}" style="text-align:left;min-width:280px">${res.map((r,j)=>`<div class="cr" id="cr${j}"><div class="ic">❔</div><div class="ct">???</div></div>`).join('')}</div><button id="cb" disabled>공개 중...</button>`;
  ov.style.display='flex';let j=0;
- const next=()=>{if(j>=res.length){const cb=document.getElementById('cb');cb.disabled=false;cb.textContent='계속 (Enter)';return}
+ let done=0;const next=()=>{if(j>=res.length){setTimeout(()=>{const cb=document.getElementById('cb');if(!cb)return;done=1;cb.disabled=false;cb.textContent='계속 (Enter)'},1200);return}
   const row=document.getElementById('cr'+j),ic=row.querySelector('.ic');row.classList.add('spin');let t=0;
   const iv=setInterval(()=>{ic.innerHTML=all[t++%all.length];sfx('tick');if(t>9){clearInterval(iv);const r=res[j];ic.innerHTML=r.ic;row.querySelector('.ct').innerHTML=r.h;row.classList.remove('spin');row.classList.add(r.evo?'lock evo':'lock');sfx('lock');j++;setTimeout(next,250)}},55)};
  setTimeout(next,350);
- document.getElementById('cb').onclick=()=>{if(j<res.length)return;ov.style.display='none';S.state='play';
+ document.getElementById('cb').onclick=()=>{if(!done)return;ov.style.display='none';S.state='play';
   ring(P.x,P.y,120,'#fd5',.5);spark(P.x,P.y,'#fd5',30,300);
   if(gold){S.wf=.7;shake(18);S.hs=.3;for(let r=0;r<4;r++)ring(P.x,P.y,140+r*90,r%2?'#fff3b0':'#fd5',.6+r*.15);spark(P.x,P.y,'#fd5',80,520);spark(P.x,P.y,'#fff',30,380);msg('황금 강화 ×4!')}};
 }
@@ -553,7 +553,7 @@ function draw(){
  if(S.msgT>0){g.globalAlpha=Math.min(1,S.msgT);g.fillStyle='#fff';g.font='bold 30px Malgun Gothic';g.textAlign='center';g.fillText(S.msg,W/2,H/2-60);g.globalAlpha=1}
 }
 // 입력
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code=='Escape'||e.code=='KeyP'){if(S&&S.state=='play')pause();else if(S&&S.state=='pause')resume()}if(e.code=='KeyM')mute();if(S&&S.state=='lvl'&&/^Digit[1-4]$/.test(e.code))pick(+e.code[5]-1);if(e.code=='KeyX'||e.code=='Space')bomb();if(S&&S.state=='chest'&&(e.code=='Enter'||e.code=='NumpadEnter'))document.getElementById('cb').click();if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault()});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code=='Escape'||e.code=='KeyP'){if(S&&S.state=='play')pause();else if(S&&S.state=='pause')resume()}if(e.code=='KeyM')mute();if(S&&S.state=='lvl'&&/^Digit[1-4]$/.test(e.code))pick(+e.code[5]-1);if(e.code=='KeyX'||e.code=='Space')bomb();if(S&&S.state=='chest'&&(e.code=='Enter'||e.code=='NumpadEnter')){const cb=document.getElementById('cb');if(cb&&!cb.disabled)cb.click()}if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault()});
 addEventListener('keyup',e=>keys[e.code]=false);
 const cp=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}};
 cv.addEventListener('pointerdown',e=>{const p=cp(e);if(p.x>W-160&&p.y<56){bomb();return}drag=p});
