@@ -394,14 +394,14 @@ const SHN=['c','c#','d','d#','e','f','f#','g','g#','a','a#','b'],FLN=['c','db','
 const vkey=m=>{const w=m+12;return(keyFlat()?FLN:SHN)[w%12]+'/'+(Math.floor(w/12)-1)};   // 기타·베이스 모두 표준대로 한 옥타브 높게 적음
 const DUR4={16:'w',12:'hd',8:'h',6:'qd',4:'q',3:'8d',2:'8',1:'16'},AL4={16:16,12:16,8:8,6:4,4:4,3:4,2:2,1:1};
 const DUR3={12:'wd',6:'hd',3:'qd',2:'q',1:'8'},AL3={12:12,6:6,3:3,2:3,1:1};
-function nsplit(p,len,n){const sub=MT().sub,D=sub==4?DUR4:DUR3,A=sub==4?AL4:AL3,vals=Object.keys(D).map(Number).sort((a,b)=>b-a),out=[];
+function nsplit(p,len,n,rest){const sub=MT().sub,D=sub==4?DUR4:DUR3,A=sub==4?AL4:AL3,vals=Object.keys(D).map(Number).filter(v=>!(rest&&sub==4&&[12,6,3].includes(v))).sort((a,b)=>b-a),out=[];   // 쉼표는 점 없이
  const okp=(v,p)=>sub==4?(v==3?p%4<2:p%A[v]==0):(v==2?p%3<2:p%A[v]==0);   // 박 안에서 자연스러운 자리
  while(len>0){const v=vals.find(v=>v<=len&&okp(v,p)&&p+v<=n)||1;out.push([p,v,D[v]]);p+=v;len-=v}return out}
 function barEvents(j,kind){const b=BARS[j],sub=MT().sub,g0=b[0]*sub,n=(b[1]-b[0])*sub,ev=[];let cur=0;
  for(const x of TAB.ev[kind]){if(x.ge<=g0||x.g>=g0+n)continue;const s=Math.max(0,x.g-g0),e=Math.min(n,x.ge-g0);if(s<cur)continue;
-  if(s>cur)nsplit(cur,s-cur,n).forEach(([p,v,d])=>ev.push({p,d,rest:1}));
+  if(s>cur)nsplit(cur,s-cur,n,1).forEach(([p,v,d])=>ev.push({p,d,rest:1}));
   nsplit(s,e-s,n).forEach(([p,v,d],k)=>ev.push({p,d,x,cont:k>0||x.g<g0}));cur=e}
- if(cur<n)nsplit(cur,n-cur,n).forEach(([p,v,d])=>ev.push({p,d,rest:1}));
+ if(cur<n)nsplit(cur,n-cur,n,1).forEach(([p,v,d])=>ev.push({p,d,rest:1}));
  return ev.every(e=>e.rest)?[{p:0,d:'w',rest:1,whole:1}]:ev}
 const SCS={g:{dirty:true,bars:[]},b:{dirty:true,bars:[]}};
 const LAY={g:{clef:'treble',tb:122,lines:6,H:262,rest:'b/4',whole:'d/5',trest:'b/4'},b:{clef:'bass',tb:136,lines:4,H:240,rest:'d/3',whole:'f/3',trest:'d/5'}};
