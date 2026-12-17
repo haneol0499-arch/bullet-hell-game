@@ -159,7 +159,7 @@ let lastSync=0;function ytSync(){if(!YTP||!ytReady||!playing||performance.now()-
 
 // ================= 결과 열기 =================
 let BARS=[];
-async function open(res){if(playing)pause();R=res;off=0;VOL={};MUTE={};SOLO={};
+async function open(res){if(playing)pause();R=res;off=0;VR=BR=null;lastBar=-2;VOL={};MUTE={};SOLO={};
  $('res').hidden=false;$('ttl').textContent=R.title;
  const flatKeys=R.key[1]=='major'?[5,10,3,8,1,6]:[2,7,0,5,10,3];$('flat').checked=flatKeys.includes(R.key[0]);
  // 마디 나누기: phase 앞 박들은 못갖춘마디
