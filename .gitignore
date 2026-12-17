@@ -6,3 +6,7 @@ venv/
 jobs/
 models/
 __pycache__/
+password.txt
+bin/
+tunnel*.log
+tunnel_url.txt
