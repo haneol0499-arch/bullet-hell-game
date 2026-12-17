@@ -71,7 +71,12 @@ let S,P,E,B,EB,G,FX,IT,keys={},drag=null;
 const SHIPS=[
  {n:'APEX STRIKER',d:'균형형 · HP 5',ab:3,cost:0,img:'ship0',hp:5,spd:1,dmg:1,fr:1,c:'#4cf'},
  {n:'PHOENIX BOMBER',d:'화염방사 · HP 6 · 피해 +15% · 폭탄 +1 · 속도 -10%',ab:-1,cost:200,img:'ship1',wp:'fire',hp:6,spd:.9,dmg:1.15,fr:1,bomb:1,c:'#f73'},
- {n:'SHADOW PHANTOM',d:'파동포 · HP 4 · 속도·공속 +15% · 실드 +1',ab:-1,cost:300,img:'ship2',wp:'wave',hp:4,spd:1.15,dmg:1,fr:1.15,sh:1,c:'#5f6'}];
+ {n:'SHADOW PHANTOM',d:'파동포 · HP 4 · 속도·공속 +15% · 실드 +1',ab:-1,cost:300,img:'ship2',wp:'wave',hp:4,spd:1.15,dmg:1,fr:1.15,sh:1,c:'#5f6'},
+ {n:'NOVA SPREADER',d:'확산포 · HP 5 · 부채꼴 다발 사격',ab:-1,cost:400,img:'ship0',hue:140,wp:'spread',hp:5,spd:1,dmg:1,fr:1,c:'#7f7'},
+ {n:'IRON LANCER',d:'관통 창 · HP 6 · 느리지만 모두 꿰뚫음 · 속도 -5%',ab:-1,cost:500,img:'ship1',hue:200,wp:'lance',hp:6,spd:.95,dmg:1,fr:1,c:'#8cf'},
+ {n:'STORM REAPER',d:'회전 칼날 · HP 5 · 날아갔다 돌아오는 부메랑',ab:-1,cost:600,img:'ship2',hue:90,wp:'blade',hp:5,spd:1.05,dmg:1,fr:1,c:'#fd5'},
+ {n:'ARC SEEKER',d:'집속 빔 · HP 4 · 끊김 없는 광선 · 속도 +10%',ab:-1,cost:700,img:'ship0',hue:300,wp:'beam',hp:4,spd:1.1,dmg:1,fr:1,c:'#f6f'},
+ {n:'HYDRA SPLITTER',d:'분열탄 · HP 5 · 날아가다 파편으로 갈라짐',ab:-1,cost:800,img:'ship1',hue:260,wp:'split',hp:5,spd:1,dmg:1,fr:1,c:'#c8f'}];
 // 기체 특수 능력 (index는 SHIPS[].ab) — 1·2·4번은 사용 안 함
 const RELICS=[
  {n:'불사조 재점화',d:'쓰러지면 한 번 HP 3으로 부활',c:'#f84'},
@@ -214,7 +219,7 @@ function subGacha(){const pool=SUBS.map((_,i)=>i).filter(i=>(SV.subs[i]||0)<SUBM
  const i=pool[Math.random()*pool.length|0],nw=!SV.subs[i];SV.subs[i]=(SV.subs[i]||0)+1;if(SV.sub<0)SV.sub=i;save();const su=SUBS[i];
  ov.innerHTML=`<div class="gacha" style="border-color:${su.c}"><h2 style="color:${su.c}">${nw?'NEW! ':''}${su.n}</h2><p>${su.d}</p><p>${nw?'서브 기체 획득!':'강화! Lv'+(SV.subs[i]-1)+' → <span class="chg">Lv'+SV.subs[i]+'</span>'} ${spips(SV.subs[i])}</p><button id="okb">확인</button></div>`;
  ov.style.display='flex';document.getElementById('okb').onclick=hangar}
-function reset(){ZAP=[];HOLES=[];Object.assign(ATK[0],WP0[wp()]);
+function reset(){if(P)P.beam=null;ZAP=[];HOLES=[];Object.assign(ATK[0],WP0[wp()]);
  P={x:W/2,y:H-100,hp:5,mhp:5,inv:0,lv:1,xp:0,atk:[1,0,0,0,0,0,0,0],ev:[0,0,0,0,0,0,0,0],pas:[0,0,0,0,0,0,0,0],cd:[0,0,0,0,0,0,0,0],regen:0,las:0,ang:0,
   sh:0,bomb:0,od:0,drone:0,dcd:0,dx:W/2,dy:H};
  S={warn:[],st:1,rd:1,t:0,boss:null,spawn:1,msg:'',msgT:0,clear:0,state:'play',shake:0,hs:0,hf:0,wf:0};
@@ -323,6 +328,16 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
   for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*2*sp,v=(ev?560:SPD.f[l])+Math.random()*80;shot(P.x,P.y-14,Math.cos(a)*v,Math.sin(a)*v,(ev?6:FW.d[l])*m,{fire:1,pierce:ev?3:1,r:7,l:(ev?.9:.36+l*.1),c:ev?'#f4c':'#f80',ev})}}}
  else if(wp()=='wave'){if((P.cd[0]-=dt)<=0){const ev=P.ev[0],l=P.atk[0],n=ev?3:WV.n[l];P.cd[0]=(ev?.4:.5)/f;P.mz=.08;
   for(let i=0;i<n;i++){const o=i-(n-1)/2,a=-Math.PI/2+o*.28;const ws=ev?480:SPD.w[l];shot(P.x,P.y-14,Math.cos(a)*ws,Math.sin(a)*ws,(ev?30:WV.d[l])*m,{wave:1,pierce:99,r:12,grow:ev?110:WV.gr[l],l:1.6,c:ev?'#f5f':'#5df'})}}}
+ else if(wp()=='spread'){if((P.cd[0]-=dt)<=0){const ev=P.ev[0],l=P.atk[0],n=ev?9:SPR.n[l],w=ev?1.1:SPR.w[l],v=ev?620:SPR.sp[l];P.cd[0]=.38/f;P.mz=.06;
+  for(let i=0;i<n;i++){const a=-Math.PI/2+(i/(n-1)-.5)*w;shot(P.x,P.y-12,Math.cos(a)*v,Math.sin(a)*v,(ev?7:5)*m,{pierce:ev?1:0,c:ev?'#bfb':'#7f7',sp:'fx_shot',ra:0,sz:ev?28:22})}}}
+ else if(wp()=='lance'){if((P.cd[0]-=dt)<=0){const ev=P.ev[0],l=P.atk[0],n=ev?3:LAN.n[l],v=ev?600:LAN.sp[l];P.cd[0]=(ev?.42:LAN.cd[l])/f;P.mz=.1;
+  for(let i=0;i<n;i++){const o=i-(n-1)/2;shot(P.x+o*16,P.y-14,0,-v,(ev?30:22)*m,{pierce:99,r:8,c:ev?'#fd5':'#8cf',sp:ev?'comet':'fx_shot2',ra:0,sz:ev?56:44})}}}
+ else if(wp()=='blade'){if((P.cd[0]-=dt)<=0){const ev=P.ev[0],l=P.atk[0],n=ev?4:BLD.n[l],v=ev?640:BLD.sp[l];P.cd[0]=(ev?.6:.8)/f;
+  for(let i=0;i<n;i++){const a=-Math.PI/2+(i-(n-1)/2)*.35;shot(P.x,P.y-10,Math.cos(a)*v,Math.sin(a)*v,(ev?18:14)*m,{blade:1,bt:0,pierce:99,r:ev?17:14,l:6,c:ev?'#ff6':'#fd5',sp:'shuri',spin:1,sz:ev?40:30})}}}
+ else if(wp()=='beam'){const ev=P.ev[0],l=P.atk[0],R=ev?H:BEA.r[l],w=ev?20:BEA.w[l];P.beam={R,w,ev};P.mz=.03;
+  for(const e of E)if(e.hp>0&&e.y<P.y&&P.y-e.y<R+e.r&&Math.abs(e.x-P.x)<w/2+e.r){e.hp-=(ev?75:BEA.d[l])*m*f*dt;e.fl=.04;if(Math.random()<.15)spark(e.x,e.y+e.r,ev?'#fd5':'#f6f',2,140)}}
+ else if(wp()=='split'){if((P.cd[0]-=dt)<=0){const ev=P.ev[0],l=P.atk[0],v=ev?480:SPL.sp[l];P.cd[0]=(ev?.32:.4)/f;P.mz=.06;
+  shot(P.x,P.y-12,0,-v,(ev?18:14)*m,{split:ev?12:SPL.n[l],st:.32,sd:(ev?10:7)*m,r:6,c:ev?'#f8f':'#c8f',sp:'core',spin:1,sz:ev?30:24})}}
  else if((P.cd[0]-=dt)<=0){const ev=P.ev[0],l=P.atk[0],n=ev?4:WB.n0[l];P.cd[0]=(ev?.12:.28-l*.02)/f;P.mz=.06;
   for(let i=0;i<n;i++){const o=i-(n-1)/2;shot(P.x+o*10,P.y-10,o*(ev?50:30),ev?-900:-SPD.b[l],(ev?13:WB.d0[l])*m,ev?{pierce:2,r:5,c:'#a6f',sp:'fx_shot2',ra:0,sz:40}:{c:'#6cf',sp:'fx_shot',ra:0,sz:30})}}
  if(P.atk[1]&&(P.cd[1]-=dt)<=0){const ev=P.ev[1],l=P.atk[1],n=ev?5:WB.n1[l];P.cd[1]=(ev?.8:1.4)/f;
@@ -392,6 +407,9 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
    if(t){let d=Math.atan2(t.y-b.y,t.x-b.x)-c;d=Math.atan2(Math.sin(d),Math.cos(d));na=c+Math.max(-6*dt,Math.min(6*dt,d))}
    const hs=(b.hs||450)*.7;b.vx=Math.cos(na)*hs;b.vy=Math.sin(na)*hs}
   if(b.home&&!b.nano&&Math.random()<.7)FX.push({x:b.x,y:b.y,vx:0,vy:0,l:.4,ml:.4,c:P.ev[1]?'#a46':'#887',k:'m',sz:3});
+  if(b.blade){b.bt+=dt;const v=Math.hypot(b.vx,b.vy);if(!b.ret&&b.bt>.55){b.ret=1;b.hit=null;b.pierce=99}
+   if(b.ret){const a=Math.atan2(P.y-b.y,P.x-b.x),sp=Math.min(700,v+500*dt);b.vx=Math.cos(a)*sp;b.vy=Math.sin(a)*sp;if(Math.hypot(P.x-b.x,P.y-b.y)<20)b.dead=1}else{b.vx*=.985;b.vy*=.985}}
+  if(b.split&&(b.st-=dt)<=0){b.dead=1;ring(b.x,b.y,20,b.c,.2);for(let k=0;k<b.split;k++){const a=k/b.split*PI2-Math.PI/2;B.push({x:b.x,y:b.y,vx:Math.cos(a)*300,vy:Math.sin(a)*300,d:b.sd,r:4,l:.9,ml:.9,pierce:0,c:b.c,sp:'fx_shot',ra:0,sz:18})}}
   b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.grow)b.r+=b.grow*dt;if(b.fire){b.vx*=.985;b.vy*=.985;b.r+=14*dt}
   if(b.bnc>0){let w=0;if(b.x<4||b.x>W-4){b.vx*=-1;b.x=Math.max(4,Math.min(W-4,b.x));w=1}if(b.y<4||b.y>H-4){b.vy*=-1;b.y=Math.max(4,Math.min(H-4,b.y));w=1}if(w){b.bnc--;b.last=null;spark(b.x,b.y,b.c,4,150)}}
   for(const e of E)if(e.hp>0&&b.last!==e&&!(b.hit&&b.hit.has(e))&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+b.r){
@@ -424,12 +442,19 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
 // 레벨업
 // 업그레이드 카드용: 단계별 수치 / 아이콘
 // 기체별 기본 무기: 블래스터 / 화염방사 / 파동포
-const WP0={blast:{n:'블래스터',d:'전방 연사 (줄기·탄속·연사 증가)',ev:'플라즈마 캐논'},fire:{n:'화염방사',d:'화염 분사 · 관통 (갈래·분사각·사거리 증가)',ev:'인페르노'},wave:{n:'파동포',d:'퍼지며 모든 적을 관통하는 파동 (파동 수·탄속·크기 증가)',ev:'공명 파동'}};
+const WP0={blast:{n:'블래스터',d:'전방 연사 (줄기·탄속·연사 증가)',ev:'플라즈마 캐논'},fire:{n:'화염방사',d:'화염 분사 · 관통 (갈래·분사각·사거리 증가)',ev:'인페르노'},wave:{n:'파동포',d:'퍼지며 모든 적을 관통하는 파동 (파동 수·탄속·크기 증가)',ev:'공명 파동'},
+ spread:{n:'확산포',d:'부채꼴로 퍼지는 다발 사격 (탄 수·탄속·각도 증가)',ev:'초신성 확산'},
+ lance:{n:'관통 창',d:'모든 적을 꿰뚫는 무거운 창 (탄속·연사·창 수 증가)',ev:'궁니르'},
+ blade:{n:'회전 칼날',d:'날아갔다 돌아오며 두 번 베는 칼날 (개수·사거리 증가)',ev:'폭풍 칼날'},
+ beam:{n:'집속 빔',d:'끊김 없는 광선 (사거리·굵기 증가)',ev:'태양 창'},
+ split:{n:'분열탄',d:'날아가다 파편으로 갈라지는 탄 (파편 수·탄속 증가)',ev:'히드라 폭렬'}};
+const SPR={n:[0,3,4,5,6,7],sp:[0,360,410,460,510,560],w:[0,.5,.6,.7,.8,.9]},LAN={sp:[0,300,350,400,460,520],cd:[0,.8,.72,.64,.56,.48],n:[0,1,1,1,2,2]},
+ BLD={n:[0,1,1,2,2,3],sp:[0,380,430,480,530,580]},BEA={r:[0,180,260,340,440,560],w:[0,4,6,8,10,12],d:[0,40,42,44,46,48]},SPL={n:[0,3,4,5,6,8],sp:[0,300,340,380,420,460]};
 const FW={n:[0,1,2,2,3,4],d:[0,3.6,3.7,3.8,4,4.2],sp:[0,.14,.2,.26,.32,.4]},WV={n:[0,1,1,2,2,3],d:[0,16,17,18,19,20],gr:[0,40,60,80,100,120]};
 const wp=()=>SH().wp||'blast';
 const EZ={n:[0,3,5,7,9,12],r:[0,120,150,180,210,250],d:[0,5,5,6,6,6],cd:[0,1.1,1.05,1,.95,.9]};let ZAP=[],HOLES=[];
 const BH={r:[0,55,70,85,100,120],d:[0,24,25,26,27,28]},RG={d:[0,60,62,64,66,70],cd:[0,2.6,2.3,2,1.8,1.6],n:[0,1,1,1,2,2]},rg=()=>1+.1*P.pas[5],NS={n:[0,3,5,7,9,11],d:[0,7,7,7,8,8]};
-const AST=[l=>wp()=='fire'?[['갈래',FW.n[l]],['분사각',Math.round(FW.sp[l]*115)+'°'],['사거리',Math.round(SPD.f[l]*(.36+l*.1)*.45)],['피해',FW.d[l]]]:wp()=='wave'?[['파동',WV.n[l]],['탄속',SPD.w[l]],['확산',WV.gr[l]],['피해',WV.d[l]]]:[['줄기',WB.n0[l]],['탄속',SPD.b[l]],['연사',(1/(.28-l*.02)).toFixed(1)+'/s'],['피해',WB.d0[l]]],l=>[['발수',WB.n1[l]],['속도',SPD.m[l]],['피해',WB.d1[l]]],l=>[['대상',EZ.n[l]],['범위',EZ.r[l]],['피해',EZ.d[l]]],
+const AST=[l=>wp()=='spread'?[['탄 수',SPR.n[l]],['탄속',SPR.sp[l]],['각도',Math.round(SPR.w[l]*57)+'°']]:wp()=='lance'?[['창',LAN.n[l]],['탄속',LAN.sp[l]],['연사',LAN.cd[l]+'s']]:wp()=='blade'?[['칼날',BLD.n[l]],['사거리',Math.round(BLD.sp[l]*.33)]]:wp()=='beam'?[['사거리',BEA.r[l]],['굵기',BEA.w[l]],['초당 피해',BEA.d[l]]]:wp()=='split'?[['파편',SPL.n[l]],['탄속',SPL.sp[l]]]:wp()=='fire'?[['갈래',FW.n[l]],['분사각',Math.round(FW.sp[l]*115)+'°'],['사거리',Math.round(SPD.f[l]*(.36+l*.1)*.45)],['피해',FW.d[l]]]:wp()=='wave'?[['파동',WV.n[l]],['탄속',SPD.w[l]],['확산',WV.gr[l]],['피해',WV.d[l]]]:[['줄기',WB.n0[l]],['탄속',SPD.b[l]],['연사',(1/(.28-l*.02)).toFixed(1)+'/s'],['피해',WB.d0[l]]],l=>[['발수',WB.n1[l]],['속도',SPD.m[l]],['피해',WB.d1[l]]],l=>[['대상',EZ.n[l]],['범위',EZ.r[l]],['피해',EZ.d[l]]],
  l=>[['광선 폭',WB.w3[l]],['지속',WB.ld[l]+'s'],['초당 피해',WB.d3[l]]],l=>[['발수',WB.n4[l]],['튕김',WB.b4[l]],['탄속',SPD.r[l]],['피해',WB.d4[l]]]];
 const PST=[l=>'공격 속도 +'+8*l+'%',l=>'이동 속도 +'+6*l+'%',l=>'최대 HP +'+Math.ceil(l/2),l=>'피해량 +'+8*l+'%',l=>'흡수 범위 +'+30*l+'%',l=>'범위 +'+10*l+'%',l=>'치명타 +'+6*l+'%',l=>(32-l*4)+'초마다 HP 1'];
 AST.push(l=>[['범위',BH.r[l]],['초당 피해',BH.d[l]]],l=>[['포격',RG.n[l]+'줄'],['쿨',RG.cd[l]+'s'],['피해',RG.d[l]]],l=>[['개수',NS.n[l]],['피해',NS.d[l]]]);
@@ -506,7 +531,7 @@ function hangar(){
  if(S)S.state='menu';
  ov.innerHTML=`<h2>격납고</h2><p>Gold <b style="color:#fd5">${SV.coin}</b></p>
  <h3>기체</h3><div class="row">${SHIPS.map((s,i)=>{const own=SV.ships.includes(i),ab=RELICS[s.ab];
-  return`<div class="c sh ${SV.ship==i?'on':''}" data-s="${i}"><img src="assets/${s.img}.png"><b>${s.n}</b><small>${s.d}</small>${ab?`<small style="color:${ab.c}">★ ${ab.n}: ${ab.d}</small>`:''}<i>${own?(SV.ship==i?'출격 기체':'선택'):(SV.coin>=s.cost?'구매 ':'🔒 ')+s.cost+' Gold'}</i></div>`}).join('')}</div>
+  return`<div class="c sh ${SV.ship==i?'on':''}" data-s="${i}"><img src="assets/${s.img}.png" style="filter:hue-rotate(${s.hue||0}deg)"><b>${s.n}</b><small>${s.d}</small>${ab?`<small style="color:${ab.c}">★ ${ab.n}: ${ab.d}</small>`:''}<i>${own?(SV.ship==i?'출격 기체':'선택'):(SV.coin>=s.cost?'구매 ':'🔒 ')+s.cost+' Gold'}</i></div>`}).join('')}</div>
  <h3>서브 기체 <small style="color:#aaa">(뽑기 ${SUBCOST} Gold · 중복 시 강화, 최대 Lv${SUBMAX} · 눌러서 장착)</small></h3><div class="row">${SUBS.map((u,i)=>{const l=SV.subs[i]||0;return l?`<div class="c sb ${SV.sub==i?'on':''}" data-u="${i}" style="width:136px;border-color:${u.c}"><b style="color:${u.c}">${u.n}</b> ${spips(l)}<small>${u.d}</small><i>${SV.sub==i?'장착 중':'장착'}</i></div>`:`<div class="c" style="width:136px;opacity:.45"><b>???</b><small>뽑기로 획득</small></div>`}).join('')}</div>
  <div><button id="ug" ${SV.coin>=SUBCOST&&SUBS.some((_,i)=>(SV.subs[i]||0)<SUBMAX)?'':'disabled'}>서브 기체 뽑기 (${SUBCOST} Gold)</button></div>
  <h3>업적 (달성 시 새 스킬 해금)</h3><div style="font-size:13px;line-height:1.7;text-align:left">${ACH.map((a,i)=>{const d=SV.ach.includes(i);return`<div style="color:${d?'#7f7':'#aaa'}">${d?'🏆':'🔒'} <b>${a.n}</b> · ${a.d} (${Math.min(SV[a.k],a.g)}/${a.g}) → ${achUn(i)}</div>`}).join('')}</div>
@@ -598,10 +623,12 @@ function draw(){
    if(q.c){g.globalAlpha=.9;g.fillStyle='#fff';g.font='bold 14px Malgun Gothic';g.textAlign='center';g.fillText(Math.max(0,w.t).toFixed(1),q.c[0],q.c[1]+5)}}}g.restore();
  // 플레이어
  if(S.state!='over'&&(P.inv<=0||(P.inv*10|0)%2)){
+  if(wp()=='beam'&&P.beam&&S.state=='play'){const bm=P.beam,c=bm.ev?'#fd5':'#f6f',wv=bm.w*(1+Math.sin(T*50)*.2);g.strokeStyle=c;g.lineCap='round';
+   for(const [lw,cc] of [[wv*2.2,c],[wv,'#fff']]){g.globalAlpha=lw>wv?.45:1;g.lineWidth=lw;g.strokeStyle=cc;g.beginPath();g.moveTo(P.x,P.y-20);g.lineTo(P.x,Math.max(-10,P.y-bm.R));g.stroke()}g.globalAlpha=1;dg(gl(c),P.x,Math.max(0,P.y-bm.R),wv*3)}
   const si=IM[SH().img];
   for(const s of[-6,6])dg(gl(SH().c),P.x+s,P.y+28,7+Math.random()*6);
   if(P.mz>0)dg(gl(P.ev[0]?'#48f':'#6cf'),P.x,P.y-24,P.mz*(P.ev[0]?400:250));
-  NRM();if(ok(si))g.drawImage(si,P.x-29,P.y-29,58,58);else g.drawImage(SP.p,P.x-23,P.y-25);ADD();
+  NRM();if(ok(si)){if(SH().hue)g.filter=`hue-rotate(${SH().hue}deg)`;g.drawImage(si,P.x-29,P.y-29,58,58);g.filter='none'}else g.drawImage(SP.p,P.x-23,P.y-25);ADD();
   if(P.sh>0){g.globalAlpha=.35+Math.sin(T*5)*.15;g.strokeStyle='#4ef';g.lineWidth=2+P.sh;g.beginPath();g.arc(P.x,P.y,26,0,PI2);g.stroke();g.globalAlpha=1}
   if(P.od>0)dg(gl('#f5f'),P.x,P.y,30+Math.random()*6);
   if(keys.ShiftLeft||keys.ShiftRight){dg(gl('#f44'),P.x,P.y,8);circ(P.x,P.y,3,'#fff')}}
