@@ -55,9 +55,11 @@ pre.tb:hover{background:#1a1f2e}pre.tb.now{background:#2a230c}
 pre.tb .hd{color:var(--acc);font-weight:700}pre.tb .bn{color:#6b7590}
 pre.tb b.cur{background:var(--acc);color:#111;font-weight:700}
 .diag{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-#score{position:relative;background:#f8f5ee;border-radius:10px;padding:6px 2px;max-height:600px;overflow:auto;margin-top:8px}
+.score{position:relative;background:#f8f5ee;border-radius:10px;padding:6px 2px;max-height:600px;overflow:auto;margin-top:8px}
 .sys{position:relative;cursor:pointer}.sys svg{display:block}
-.scur{position:absolute;width:3px;margin-left:-1px;background:#ff7a00cc;top:24px;height:190px;pointer-events:none;display:none;border-radius:2px}
+.scur{position:absolute;left:0;width:3px;margin-left:-1.5px;background:#e8202acc;box-shadow:0 0 6px #ff3040aa;top:24px;height:190px;pointer-events:none;display:none;border-radius:2px;will-change:transform}
+.sm{padding:5px 12px!important;font-size:.8rem!important}#printHead{display:none}
+@media print{@page{margin:12mm}body{background:#fff!important;color:#000;padding:0}body>*:not(main),main>*:not(#res),#res>*:not(.tabcard){display:none!important}.tabcard{border:0!important;background:#fff!important;padding:0!important;margin:0!important}.tabcard>h3,.tabcard .hint,.diag{display:none!important}#printHead{display:block!important;text-align:center;margin-bottom:8px;font-size:18px}#printHead small{font-size:12px;color:#555}.score{max-height:none!important;overflow:visible!important;background:#fff!important;padding:0!important}.sys{break-inside:avoid}.sys svg{width:100%!important;height:auto!important}.scur{display:none!important}}
 .diag div{text-align:center;font-weight:700;font-size:.85rem;background:#0b0d14;border-radius:8px;padding:4px 2px 0}
 </style></head><body>
 <main>
@@ -83,11 +85,13 @@ pre.tb b.cur{background:var(--acc);color:#111;font-weight:700}
   <canvas id="tl"></canvas>
  </section>
 
- <section class="card">
-  <h3><span class="tabs"><button id="tbG" class="on">🎸 기타 TAB</button><button id="tbB">🎸 베이스 TAB</button></span><small id="tabInfo"></small>
-   <button class="sec" id="tcopy" style="margin-left:auto;padding:5px 12px;font-size:.8rem">TAB 복사</button></h3>
-  <div id="pG"><div class="hint">이 곡에 쓰인 코드 모양 (위에서 본 지판 · ●누르는 곳 · ○개방현 · x 안 치는 줄)</div><div class="diag" id="diag"></div><div class="tabwrap" id="tabG"></div></div>
-  <div id="pB" hidden><div class="hint">위: 오선 악보(낮은음자리표 · 베이스 표준대로 실제 소리보다 한 옥타브 높게 적음) · 아래: TAB(위에서부터 G·D·A·E줄, 숫자 = 프렛) · 누르면 그 위치로</div><div id="score"></div><div class="tabwrap" id="tabB" hidden></div></div>
+ <section class="card tabcard">
+  <h3><span class="tabs"><button id="tbG" class="on">🎸 기타 악보</button><button id="tbB">🎸 베이스 악보</button></span><small id="tabInfo"></small>
+   <span class="row" style="margin-left:auto;gap:6px"><button class="sec sm" id="spdf">🖨 PDF 저장</button><button class="sec sm" id="spng">🖼 이미지 저장</button><button class="sec sm" id="tcopy">TAB 텍스트 복사</button></span></h3>
+  <div id="printHead"></div>
+  <div id="pG"><div class="hint">이 곡에 쓰인 코드 모양 (위에서 본 지판 · ●누르는 곳 · ○개방현 · x 안 치는 줄)</div><div class="diag" id="diag"></div>
+   <div class="hint" style="margin-top:8px">위: 오선 악보(높은음자리표 8vb · 기타 표준대로 실제 소리보다 한 옥타브 높게 적음) · 아래: TAB(위에서부터 e·B·G·D·A·E줄, 숫자 = 프렛) · <b>x</b> = 고스트(뮤트) 노트 · 빨간 줄 = 지금 연주 위치 · 누르면 그 위치로</div><div id="scoreG" class="score"></div></div>
+  <div id="pB" hidden><div class="hint">위: 오선 악보(낮은음자리표 · 베이스 표준대로 한 옥타브 높게 적음) · 아래: TAB(위에서부터 G·D·A·E줄) · 한 번에 한 음만 · <b>x</b> = 고스트 노트 · 누르면 그 위치로</div><div id="scoreB" class="score"></div></div>
  </section>
 
  <section class="card"><h3>드럼 패턴 <small id="dbar"></small></h3><div class="dg" id="dg"></div></section>
@@ -143,6 +147,10 @@ async function watch(id){JOB=id;
 // ================= 오디오 엔진 =================
 let AC,master,BUF={},GAIN={},SRC=[],playing=false,t0=0,off=0,VOL={},MUTE={},SOLO={};
 const now=()=>playing?AC.currentTime-t0:off;
+// 화면용 시간: 실제로 스피커에서 나오고 있는 위치 (출력 지연 보정 + 프레임 사이 보간)
+function vnow(){if(!playing||!AC)return now();const n=now();if(AC.getOutputTimestamp){const ts=AC.getOutputTimestamp();
+ if(ts.contextTime>0&&ts.performanceTime>0){const v=ts.contextTime+(performance.now()-ts.performanceTime)/1000-t0;if(v>n-.5)return Math.max(0,Math.min(n,v))}}
+ return Math.max(0,n-(AC.outputLatency||AC.baseLatency||0))}
 async function loadStems(){
  if(AC)AC.close();AC=new AudioContext({sampleRate:32000});master=AC.createGain();master.connect(AC.destination);BUF={};GAIN={};$('pp').disabled=true;
  let n=0;await Promise.all(R.stems.map(async k=>{const b=await (await fetch(`/files/${R.id}/${k}.flac`)).arrayBuffer();BUF[k]=await AC.decodeAudioData(b);
@@ -530,7 +538,7 @@ function frame(){requestAnimationFrame(frame);if(!R||!AC)return;let t=now();
  $('tm').textContent=fmt(t)+' / '+fmt(R.duration);
  const j=barOf(beatAt(t));if(j!=lastBar){lastBar=j;drumGrid(j);
   $('chart').querySelectorAll('.mb.now').forEach(e=>e.classList.remove('now'));const el=$('chart').children[j];if(el)el.classList.add('now')}
- drawTL(t);drawStems(t);drawOV(t);tabTick(t);ytSync();metroTick();liveBpm(t)}
+ const vt=vnow();drawTL(vt);drawStems(vt);drawOV(vt);tabTick(vt);ytSync();metroTick();liveBpm(t)}
 requestAnimationFrame(frame);
 addEventListener('resize',()=>{$('stems').querySelectorAll('canvas').forEach(c=>c._bg=null);ovBg=null});
 recent();if(location.hash.length>1)watch(location.hash.slice(1));
