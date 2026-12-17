@@ -545,51 +545,6 @@ from fastapi.staticfiles import StaticFiles
 app = FastAPI()
 ID = re.compile(r'^[0-9a-f]{12}$')
 
-# ---- 인터넷 주소(Cloudflare 터널)로 들어온 사람만 비밀번호 확인. 이 PC에서 직접 열면 그대로 통과
-import hmac, secrets
-from fastapi import Request
-from fastapi.responses import HTMLResponse, RedirectResponse
-PWF = ROOT / 'password.txt'
-if not PWF.exists():
-    PWF.write_text(''.join(secrets.choice('abcdefghjkmnpqrstuvwxyz23456789') for _ in range(8)), encoding='utf-8')
-PASSWORD = PWF.read_text(encoding='utf-8').strip()
-TOKEN = hmac.new(PASSWORD.encode(), b'chord-studio-login', 'sha256').hexdigest()
-FAILS = {}
-LOGIN_HTML = '''<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>코드 따기 스튜디오 · 로그인</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0e1017;color:#eef0f6;font-family:"Malgun Gothic",system-ui,sans-serif}
-form{background:#171b27;border:1px solid #262c3c;border-radius:14px;padding:26px;width:min(92vw,340px)}h1{font-size:1.2rem;margin:0 0 14px}
-input{width:100%;box-sizing:border-box;background:#0b0d14;color:#eef0f6;border:1px solid #262c3c;border-radius:9px;padding:11px;font:inherit;margin-bottom:10px}
-button{width:100%;font:inherit;font-weight:700;border:0;border-radius:9px;padding:11px;background:#ffb703;color:#111;cursor:pointer}p{color:#ff7b7b;font-size:.85rem;margin:0 0 10px}</style></head>
-<body><form method="post" action="/login"><h1>🎸 코드 따기 스튜디오</h1>{MSG}<input type="password" name="password" placeholder="비밀번호" autofocus autocomplete="current-password"><button>들어가기</button></form></body></html>'''
-
-
-def remote(req):
-    return 'cf-connecting-ip' in req.headers or 'cf-ray' in req.headers
-
-
-@app.middleware('http')
-async def guard(req: Request, call_next):
-    if not remote(req) or req.url.path == '/login' or hmac.compare_digest(req.cookies.get('cs', ''), TOKEN):
-        return await call_next(req)
-    if req.url.path.startswith(('/api', '/files')):
-        return JSONResponse({'detail': '로그인이 필요해요'}, status_code=401)
-    return HTMLResponse(LOGIN_HTML.replace("{MSG}", ""))
-
-
-@app.post('/login')
-async def login(req: Request, password: str = Form('')):
-    ip = req.headers.get('cf-connecting-ip', 'local'); now = time.time()
-    f = [t for t in FAILS.get(ip, []) if now - t < 600]
-    if len(f) >= 8:
-        return HTMLResponse(LOGIN_HTML.replace("{MSG}", '<p>여러 번 틀려서 10분 동안 막혔어요.</p>'), status_code=429)
-    if not hmac.compare_digest(password.strip().encode(), PASSWORD.encode()):
-        FAILS[ip] = f + [now]; time.sleep(1)
-        return HTMLResponse(LOGIN_HTML.replace("{MSG}", '<p>비밀번호가 달라요.</p>'), status_code=401)
-    FAILS.pop(ip, None)
-    r = RedirectResponse('/', status_code=303)
-    r.set_cookie('cs', TOKEN, max_age=60 * 60 * 24 * 30, httponly=True, samesite='lax', secure=remote(req))
-    return r
-
 
 @app.get('/')
 def home():
