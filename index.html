@@ -91,7 +91,7 @@ const IM={},ld=(k,f)=>{const i=new Image();i.src='assets/'+f;IM[k]=i};
 ['ship0','ship1','ship2','titan1','titan2','levia','emperor'].forEach(k=>ld(k,k+'.png'));
 ['bgA','bgB','bgC'].forEach(k=>ld(k,k+'.jpg'));
 ['dots','rorb','borb','bring','streak','pring','cres','needle','comet','missile','dart','shuri','core'].forEach(k=>ld(k,'p_'+k+'.png'));
-['fx_shot','fx_shot2','fx_rico','fx_rico2','fx_drone','fx_laser','fx_laser2','fx_msl','fx_msl2','fx_boom1','fx_boom2','fx_boom3','fx_lock','it_p','it_b','it_h','it_max'].forEach(k=>ld(k,k+'.png'));
+['fx_shot','fx_shot2','fx_rico','fx_rico2','fx_drone','fx_laser','fx_laser2','fx_msl','fx_msl2','fx_boom1','fx_boom2','fx_boom3','fx_lock','it_p','it_b','it_h','it_max','sk_rico','sk_rico2','sk_wave','sk_wave2','sk_hole','sk_hole2','sk_rail','sk_nano'].forEach(k=>ld(k,k+'.png'));
 const ok=i=>i&&i.complete&&i.naturalWidth>0;
 function spr(n,x,y,a,w){const i=IM[n],h=w*i.height/i.width;g.save();g.translate(x,y);g.rotate(a);g.drawImage(i,-w/2,-h/2,w,h);g.restore()}
 const MOB=[];function mobImg(t){if(MOB[t])return MOB[t];const src=[IM.titan1,IM.ship2,IM.emperor][t];if(!ok(src))return null;
@@ -303,8 +303,8 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
  P.ang+=dt*(P.ev[2]?5:3);
  if(P.atk[3]){if(P.las>0)P.las-=dt;else if((P.cd[3]-=dt)<=0){P.las=P.ev[3]?1.2:WB.ld[P.atk[3]];P.cd[3]=(P.ev[3]?1.8:2.6)/f}}
  if(P.atk[4]&&(P.cd[4]-=dt)<=0){const ev=P.ev[4],l=P.atk[4];P.cd[4]=(ev?.6:.85)/f;
-  if(ev){ring(P.x,P.y,50,'#f6f',.25);for(let i=0;i<5;i++){const a=-Math.PI/2+(i-2)*.4;shot(P.x,P.y,Math.cos(a)*560,Math.sin(a)*560,13*m,{r:6,bnc:8,c:`hsl(${(i*70+(T*8|0)*30)%360},100%,60%)`,sp:'fx_rico2',ra:0,sz:38})}}
-  else{const n=WB.n4[l];for(let i=0;i<n;i++){const a=-Math.PI/2+(i-(n-1)/2)*.35+(Math.random()-.5)*.2;shot(P.x,P.y,Math.cos(a)*SPD.r[l],Math.sin(a)*SPD.r[l],WB.d4[l]*m,{r:4,bnc:WB.b4[l],c:'#fd5',sp:'fx_rico',ra:0,sz:28})}}}
+  if(ev){ring(P.x,P.y,50,'#f6f',.25);for(let i=0;i<5;i++){const a=-Math.PI/2+(i-2)*.4;shot(P.x,P.y,Math.cos(a)*560,Math.sin(a)*560,13*m,{r:6,bnc:8,c:`hsl(${(i*70+(T*8|0)*30)%360},100%,60%)`,sp:'sk_rico2',spin:1,sz:30})}}
+  else{const n=WB.n4[l];for(let i=0;i<n;i++){const a=-Math.PI/2+(i-(n-1)/2)*.35+(Math.random()-.5)*.2;shot(P.x,P.y,Math.cos(a)*SPD.r[l],Math.sin(a)*SPD.r[l],WB.d4[l]*m,{r:4,bnc:WB.b4[l],c:'#6cf',sp:'sk_rico',ra:0,sz:40})}}}
  // 아이템 타이머 / 지원 드론
  if(P.od>0)P.od-=dt;
  if(P.drone>0){P.drone-=dt;P.dx+=(P.x-30-P.dx)*dt*6;P.dy+=(P.y+10-P.dy)*dt*6;
@@ -333,19 +333,19 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
  }
  // 오브 / 레이저 피해
  // 블랙홀
- if(P.atk[5]&&(P.cd[5]-=dt)<=0){const ev=P.ev[5],l=P.atk[5];P.cd[5]=(ev?3:3.6)/f;let t=null,bd=1e9;for(const e of E){const d=Math.hypot(e.x-P.x,e.y-P.y);if(e.hp>0&&d<bd&&e.y>20){bd=d;t=e}}
-  if(t)HOLES.push({x:t.x,y:Math.min(t.y,P.y-80),r:(ev?130:BH.r[l])*rg(),d:(ev?70:BH.d[l])*m,l:ev?3:2,ml:ev?3:2,ev})}
+ if(P.atk[5]&&(P.cd[5]-=dt)<=0){const ev=P.ev[5],l=P.atk[5];let t=null,bd=1e9;for(const e of E){const d=Math.hypot(e.x-P.x,e.y-P.y);if(e.hp>0&&d<bd&&e.y>20){bd=d;t=e}}
+  if(t){P.cd[5]=(ev?3:3.6)/f;sfx('zap')}if(t)HOLES.push({x:t.x,y:Math.min(t.y,P.y-80),r:(ev?130:BH.r[l])*rg(),d:(ev?70:BH.d[l])*m,l:ev?3:2,ml:ev?3:2,ev})}
  for(const h of HOLES){h.l-=dt;for(const e of E){const dx=h.x-e.x,dy=h.y-e.y,d=Math.hypot(dx,dy);if(d<h.r+e.r){e.hp-=h.d*dt;e.fl=.03;if(!e.boss&&d>4){e.x+=dx/d*90*dt;e.y+=dy/d*90*dt}}}
   if(h.ev)for(const b of EB)if(!b.dead&&Math.hypot(b.x-h.x,b.y-h.y)<h.r){b.dead=1}}
  HOLES=HOLES.filter(h=>h.l>0);
  // 레일건: 가장 체력 높은 적을 향해 일직선 관통
- if(P.atk[6]&&(P.cd[6]-=dt)<=0){const ev=P.ev[6],l=P.atk[6];P.cd[6]=(ev?1.5:RG.cd[l])/f;let t=null;for(const e of E)if(e.hp>0&&(!t||e.hp>t.hp))t=e;
+ if(P.atk[6]&&(P.cd[6]-=dt)<=0){const ev=P.ev[6],l=P.atk[6];let t=null;for(const e of E)if(e.hp>0&&e.y>10&&(!t||e.hp>t.hp))t=e;if(t)P.cd[6]=(ev?1.5:RG.cd[l])/f;
   if(t){const a0=Math.atan2(t.y-P.y,t.x-P.x);for(const da of ev?[-.12,0,.12]:RG.n[l]>1?[-.06,.06]:[0]){const a=a0+da,cx=Math.cos(a),cy=Math.sin(a);
    for(const e of E){const rx=e.x-P.x,ry=e.y-P.y,pr=rx*cx+ry*cy;if(pr>0&&Math.abs(rx*cy-ry*cx)<e.r+8){const cr=P.pas[6]&&Math.random()<.06*P.pas[6];e.hp-=(ev?150:RG.d[l])*m*(cr?2:1);e.fl=.1;spark(e.x,e.y,cr?'#ff4':'#f6f',6,250)}}
    ZAP.push({rail:1,x1:P.x,y1:P.y,x2:P.x+cx*900,y2:P.y+cy*900,l:.25,ev})}shake(3);sfx('zap')}}
  // 나노 스웜
  if(P.atk[7]&&(P.cd[7]-=dt)<=0){const ev=P.ev[7],l=P.atk[7],n=ev?12:NS.n[l];P.cd[7]=(ev?1.2:1.6)/f;
-  for(let i=0;i<n;i++){const a=-Math.PI/2+(i/(n-1||1)-.5)*2.4;shot(P.x,P.y,Math.cos(a)*400,Math.sin(a)*400,(ev?12:NS.d[l])*m,{home:1,nano:1,r:3,l:2.5,c:ev?'#7f7':'#9fc',sp:'dots',ra:0,sz:ev?14:11})}}
+  for(let i=0;i<n;i++){const a=-Math.PI/2+(i/(n-1||1)-.5)*2.4;shot(P.x,P.y,Math.cos(a)*400,Math.sin(a)*400,(ev?12:NS.d[l])*m,{home:1,nano:1,r:3,l:2.5,c:ev?'#7f7':'#9fc',sp:'sk_nano',ra:0,sz:ev?30:24})}}
  // 재생 나노봇
  if(P.pas[7]&&P.hp<P.mhp&&(P.regen+=dt)>=32-P.pas[7]*4){P.regen=0;P.hp++;msg('재생 +1 HP');ring(P.x,P.y,50,'#7f7',.4)}
  // 전기 충격: 주기적으로 범위 안의 여러 적에게 약한 번개
@@ -514,7 +514,7 @@ function draw(){
  // 아군 탄
  for(const b of B){
   if(b.fire){const k=Math.max(0,b.l/b.ml||0);dg(gl(k>.55?(b.ev?'#fcf':'#ff8'):b.c),b.x,b.y,b.r*(2.6-k));if(k>.6)circ(b.x,b.y,b.r*.35,'#fff');continue}
-  if(b.wave){const a=Math.atan2(b.vy,b.vx),k=Math.min(1,b.l*1.5);g.globalAlpha=k;g.strokeStyle=b.c;g.lineCap='round';
+  if(b.wave){const a=Math.atan2(b.vy,b.vx),k=Math.min(1,b.l*1.5),wi=IM[b.c=='#f5f'?'sk_wave2':'sk_wave'];if(ok(wi)){g.globalAlpha=k*.75;g.save();g.translate(b.x,b.y);g.rotate(a);const hh=b.r*1.7,ww=hh*wi.width/wi.height;g.drawImage(wi,-ww*.85,-hh/2,ww,hh);g.restore();g.globalAlpha=1;continue}g.globalAlpha=k;g.strokeStyle=b.c;g.lineCap='round';
    for(const [lw,c] of [[10,b.c],[4,'#fff']]){g.lineWidth=lw;g.strokeStyle=c;g.beginPath();g.arc(b.x-Math.cos(a)*b.r*.6,b.y-Math.sin(a)*b.r*.6,b.r,a-1,a+1);g.stroke()}g.globalAlpha=1;continue}
   if(b.sp&&ok(IM[b.sp])){dg(gl(b.c),b.x,b.y,b.sz*.6);spr(b.sp,b.x,b.y,b.spin?T*10:Math.atan2(b.vy,b.vx)+b.ra,b.sz);continue}
   if(b.home){const a=Math.atan2(b.vy,b.vx);g.save();g.translate(b.x,b.y);g.rotate(a);dg(gl(b.c),-8,0,P.ev[1]?14:9);g.fillStyle='#ccc';g.fillRect(-5,-2,10,4);g.fillStyle=b.c;g.fillRect(3,-2,4,4);g.restore()}
@@ -533,10 +533,13 @@ function draw(){
  ADD();
  if(P.atk[1]&&ok(IM.fx_lock)){let t=null,bd=1e9;for(const e of E){const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<bd){bd=d;t=e}}if(t)spr('fx_lock',t.x,t.y,T*2,t.r*2.8+8)}
  // 번개 그리기 (지그재그)
- for(const h of HOLES){const k=Math.min(1,h.l*2,(h.ml-h.l)*4);g.globalAlpha=k;dg(gl(h.ev?'#a3f':'#63f'),h.x,h.y,h.r*1.1);
+ for(const h of HOLES){const k=Math.min(1,h.l*2,(h.ml-h.l)*4);const hi=IM[h.ev?'sk_hole2':'sk_hole'];if(ok(hi)){g.globalAlpha=k;NRM();g.fillStyle='#000';g.beginPath();g.arc(h.x,h.y,h.r*(h.ev?.32:.22),0,PI2);g.fill();ADD();
+  g.save();g.translate(h.x,h.y);g.rotate(h.ev?Math.sin(T)*.05:-T*2);const ww=h.r*(h.ev?3.4:2.6),hh=ww*hi.height/hi.width;g.drawImage(hi,-ww/2,-hh/2,ww,hh);g.restore();continue}
+  g.globalAlpha=k;dg(gl(h.ev?'#a3f':'#63f'),h.x,h.y,h.r*1.1);
   for(let j=0;j<3;j++){g.strokeStyle=h.ev?'#e9f':'#a8f';g.lineWidth=2;g.beginPath();g.arc(h.x,h.y,h.r*(.35+j*.25),T*(4+j)+j,T*(4+j)+j+4);g.stroke()}
   NRM();g.fillStyle='#000';g.beginPath();g.arc(h.x,h.y,h.r*.22,0,PI2);g.fill();ADD()}g.globalAlpha=1;
- for(const z of ZAP){if(z.rail){const k=z.l/.25;g.globalAlpha=k;for(const [lw,c] of [[14*k,z.ev?'#f5f':'#c6f'],[4,'#fff']]){g.strokeStyle=c;g.lineWidth=lw;g.beginPath();g.moveTo(z.x1,z.y1);g.lineTo(z.x2,z.y2);g.stroke()}continue}
+ for(const z of ZAP){if(z.rail&&ok(IM.sk_rail)){const k=z.l/.25,ri2=IM.sk_rail;g.globalAlpha=k;g.save();g.translate(z.x1,z.y1);g.rotate(Math.atan2(z.y2-z.y1,z.x2-z.x1));g.drawImage(ri2,-10,-(z.ev?24:16)*(.6+k*.4),900,(z.ev?48:32)*(.6+k*.4));g.restore();continue}
+  if(z.rail){const k=z.l/.25;g.globalAlpha=k;for(const [lw,c] of [[14*k,z.ev?'#f5f':'#c6f'],[4,'#fff']]){g.strokeStyle=c;g.lineWidth=lw;g.beginPath();g.moveTo(z.x1,z.y1);g.lineTo(z.x2,z.y2);g.stroke()}continue}
   const k=z.l/.18;g.globalAlpha=k;for(const [lw,c] of [[5,z.ev?'#fa0':'#4af'],[2,'#fff']]){g.strokeStyle=c;g.lineWidth=lw;g.beginPath();g.moveTo(z.x1,z.y1);
   for(let j=1;j<6;j++){const t=j/6;g.lineTo(z.x1+(z.x2-z.x1)*t+(Math.random()-.5)*16,z.y1+(z.y2-z.y1)*t+(Math.random()-.5)*16)}g.lineTo(z.x2,z.y2);g.stroke()}}g.globalAlpha=1;
  if(P.atk[2]){dg(gl(P.ev[2]?'#fd5':'#8ef'),P.x,P.y,22+Math.sin(T*20)*4)}
