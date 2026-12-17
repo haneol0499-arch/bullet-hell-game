@@ -102,13 +102,13 @@ function boom(x,y,r){burst(x,y,'#fa5',r);spark(x,y,'#ff8',r>>1,320);ring(x,y,r*2
 const shake=v=>S.shake=Math.max(S.shake,v);
 
 function spawnEnemy(){
- const t=Math.random()<.1+S.st*.05?2:Math.random()<.5?1:0;
+ const R=ri(),t=Math.random()<.05+R*.012?2:Math.random()<Math.min(.5,.15+R*.03)?1:0;
  E.push({t,x:30+Math.random()*(W-60),y:-20,r:[12,10,16][t],hp:[20,14,55][t]*hm(),vy:[90,120,70][t],ph:Math.random()*6,fc:.5+Math.random(),c:['#e55','#d5e','#5ee'][t],age:0});
 }
 function spawnBoss(){
  const last=S.rd==5;
  S.boss={boss:1,x:W/2,y:-60,r:last?40:30,c:last?'#f44':'#f90',ph:0,fc:1,pat:0,pt:0,age:0,
-  mhp:(350+S.st*250)*(last?2.2:1)*(1+(S.rd-1)*.15)};
+  mhp:(300+ri()*110)*(last?1.8:1)};
  S.boss.hp=S.boss.mhp;E.push(S.boss);msg(last?'STAGE BOSS!':'WARNING - BOSS');
 }
 function bossUpdate(e,dt){
@@ -116,11 +116,11 @@ function bossUpdate(e,dt){
  e.x=W/2+Math.sin(e.age*.6)*140;
  if((e.pt+=dt)>4){e.pt=0;e.pat=(e.pat+1)%(S.rd==5?4:3)}
  if((e.fc-=dt)>0)return;
- const s=120+S.st*12,st=S.st;
- if(e.pat==0){const n=10+st*3;e.ph+=.2;for(let k=0;k<n;k++)eb(e.x,e.y,e.ph+k/n*PI2,s);e.fc=.7}
- else if(e.pat==1){e.ph+=.25;const a=2+(st>>1);for(let k=0;k<a;k++)eb(e.x,e.y,e.ph+k/a*PI2,s*1.1,4,'#fd5');e.fc=.07}
- else if(e.pat==2){const n=3+st,a=aim(e);for(let k=0;k<n;k++)eb(e.x,e.y,a+(k-(n-1)/2)*.15,s*1.3,5,'#5df');e.fc=.6}
- else{const n=18+st*3;e.ph+=.13;for(let k=0;k<n;k++)eb(e.x,e.y,e.ph+k/n*PI2,s*.8,6,'#f55');eb(e.x,e.y,aim(e),s*1.6,6,'#fff');e.fc=.5}
+ const R=ri(),s=105+R*4;
+ if(e.pat==0){const n=8+(R>>1);e.ph+=.2;for(let k=0;k<n;k++)eb(e.x,e.y,e.ph+k/n*PI2,s);e.fc=.9-R*.01}
+ else if(e.pat==1){e.ph+=.25;const a=2+(R>>3);for(let k=0;k<a;k++)eb(e.x,e.y,e.ph+k/a*PI2,s*1.1,4,'#fd5');e.fc=.1-R*.0015}
+ else if(e.pat==2){const n=3+((R/6)|0),a=aim(e);for(let k=0;k<n;k++)eb(e.x,e.y,a+(k-(n-1)/2)*.15,s*1.3,5,'#5df');e.fc=.8-R*.01}
+ else{const n=14+(R>>1);e.ph+=.13;for(let k=0;k<n;k++)eb(e.x,e.y,e.ph+k/n*PI2,s*.8,6,'#f55');eb(e.x,e.y,aim(e),s*1.6,6,'#fff');e.fc=.5}
 }
 function hurt(){P.hp--;P.inv=2;for(const b of EB)if(Math.random()<.5)spark(b.x,b.y,b.c,1,60);EB.length=0;
  burst(P.x,P.y,'#6cf',30);ring(P.x,P.y,160,'#f44',.5);shake(16);S.hs=.25;S.hf=.55;if(P.hp<=0)end(false)}
@@ -165,17 +165,17 @@ function update(dt){
  // 라운드 진행
  if(S.clear>0){if((S.clear-=dt)<=0)nextRound()}
  else if(!S.boss){S.t+=dt;
-  if(S.t<22){if((S.spawn-=dt)<=0){S.spawn=Math.max(.25,.9-S.st*.1-S.rd*.03);spawnEnemy()}}else spawnBoss()}
+  if(S.t<22){if((S.spawn-=dt)<=0){S.spawn=Math.max(.33,1.05-ri()*.03);spawnEnemy()}}else spawnBoss()}
  // 적
  for(const e of E){e.age+=dt;if(e.fl>0)e.fl-=dt;
   if(e.boss)bossUpdate(e,dt);
   else{
    if(e.t==2){if(e.y<140)e.y+=e.vy*dt;else if(e.age>7)e.y+=80*dt}
    else{e.y+=e.vy*dt;if(e.t==1)e.x+=Math.sin(e.ph+e.age*3)*120*dt}
-   if(e.y>0&&(e.fc-=dt)<=0){const bs=140+S.st*15;
-    if(e.t==0){eb(e.x,e.y,aim(e),bs);e.fc=2-S.st*.15}
-    else if(e.t==1){for(let j=-1;j<=1;j++)eb(e.x,e.y,aim(e)+j*.25,bs);e.fc=2.4-S.st*.15}
-    else{const n=8+S.st*2,o=Math.random()*6;for(let j=0;j<n;j++)eb(e.x,e.y,o+j/n*PI2,bs*.8);e.fc=2.2-S.st*.15}}}
+   if(e.y>0&&(e.fc-=dt)<=0){const R=ri(),bs=115+R*4;
+    if(e.t==0){eb(e.x,e.y,aim(e),bs);e.fc=2.6-R*.045}
+    else if(e.t==1){const k=R<8?0:1;for(let j=-k;j<=k;j++)eb(e.x,e.y,aim(e)+j*.25,bs);e.fc=2.8-R*.045}
+    else{const n=6+(R/3|0),o=Math.random()*6;for(let j=0;j<n;j++)eb(e.x,e.y,o+j/n*PI2,bs*.8);e.fc=3-R*.05}}}
   if(P.inv<=0&&S.state=='play'&&Math.hypot(e.x-P.x,e.y-P.y)<e.r+6)hurt();
  }
  // 오브 / 레이저 피해
