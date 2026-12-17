@@ -130,6 +130,14 @@ def to_notes(f0, voiced, gate, hop_t, onset_frames, min_d):
     return notes, m
 
 
+def bsync(X, bounds, agg=np.median):          # 구간 [b_i, b_i+1) 별로 모으기 (항상 len(bounds)-1 칸)
+    X = np.atleast_2d(X); n = X.shape[1]; out = np.zeros((X.shape[0], len(bounds) - 1))
+    for i in range(len(bounds) - 1):
+        a = min(max(0, int(bounds[i])), n - 1); b = min(max(a + 1, int(bounds[i + 1])), n)
+        out[:, i] = agg(X[:, a:b], axis=1)
+    return out
+
+
 METERS = {'2/4': (2, 4), '3/4': (3, 4), '4/4': (4, 4), '6/8': (2, 3), '9/8': (3, 3), '12/8': (4, 3)}
 meter_name = lambda M, sub: f'{M}/4' if sub == 4 else f'{M * 3}/8'
 
@@ -170,7 +178,7 @@ def analyze(jid, stems, sr0, force=None):
     def feats(bt, sub):                            # 박마다 화음 + 드럼 패턴
         nb = len(bt); per = float(np.median(np.diff(bt)))
         bounds = librosa.time_to_frames(np.append(bt, bt[-1] + per), sr=SR, hop_length=HOP)
-        C = librosa.util.sync(Cfr, bounds, aggregate=np.median)[:, 1:nb + 1]
+        C = bsync(Cfr, bounds)
         Cn = C / (np.linalg.norm(C, axis=0, keepdims=True) + 1e-9)
         kick = np.array([at(ENV['kick'][0], DH, t, 2) for t in bt])
         nov = np.r_[0, 1 - (Cn[:, 1:] * Cn[:, :-1]).sum(0)]
@@ -200,7 +208,7 @@ def analyze(jid, stems, sr0, force=None):
     Dv = np.array([[at(ENV[k][0], DH, t, 2) for k in BANDS] for t in Tt])
     Dn = Dv / (np.linalg.norm(Dv, axis=1, keepdims=True) + 1e-9)
     tb = librosa.time_to_frames(np.append(Tt, Tt[-1] + tau), sr=SR, hop_length=HOP)
-    Ct = librosa.util.sync(Cfr, tb, aggregate=np.mean)[:, 1:nT + 1]; Ct = Ct / (np.linalg.norm(Ct, axis=0, keepdims=True) + 1e-9)
+    Ct = bsync(Cfr, tb, np.mean); Ct = Ct / (np.linalg.norm(Ct, axis=0, keepdims=True) + 1e-9)
     novT = np.r_[0, 1 - (Ct[:, 1:] * Ct[:, :-1]).sum(0)]
     dacc = Dv[:, 0] + Dv[:, 1] if has_dr else np.array([at(omix, DH, t, 2) for t in Tt])
     accT = z(Dv[:, 0] if has_dr else dacc) + z(novT)
@@ -247,7 +255,7 @@ def analyze(jid, stems, sr0, force=None):
     info['eighth_bpm'] = round(60 / tau, 1)
     nb = len(bt)
     F = feats(bt, sub)
-    sync = lambda X, agg=np.median: librosa.util.sync(np.atleast_2d(X), F['bounds'], aggregate=agg)[:, 1:nb + 1]
+    sync = lambda X, agg=np.median: bsync(X, F['bounds'], agg)
 
     # ---- 드럼 (킥/스네어/하이햇) → 박 + 세분 칸에 맞추기
     set_st(jid, stage='드럼 분석 중', progress=0.64)
