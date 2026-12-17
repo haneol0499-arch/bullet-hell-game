@@ -6,6 +6,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 JOBS = ROOT / 'jobs'; JOBS.mkdir(exist_ok=True)
 os.environ.setdefault('TORCH_HOME', str(ROOT / 'models'))          # 모델은 D드라이브에 저장
+os.environ.setdefault('HF_HOME', str(ROOT / 'models' / 'hf'))
+os.environ.setdefault('HF_HUB_DISABLE_SYMLINKS_WARNING', '1')
+os.environ.setdefault('HF_HUB_DISABLE_PROGRESS_BARS', '1')
 os.environ['PATH'] = str(Path(sys.executable).parent) + os.pathsep + os.environ.get('PATH', '')  # deno(유튜브용) 찾기
 
 import numpy as np
@@ -42,7 +45,7 @@ def fetch(jid, url):
                 set_st(jid, progress=0.02 + 0.08 * h.get('downloaded_bytes', 0) / tot)
 
     opts = {'format': 'bestaudio/best', 'outtmpl': str(d / 'src.%(ext)s'), 'noplaylist': True,
-            'quiet': True, 'no_warnings': True, 'progress_hooks': [hook], 'ffmpeg_location': FFMPEG}
+            'quiet': True, 'no_warnings': True, 'noprogress': True, 'progress_hooks': [hook], 'ffmpeg_location': FFMPEG}
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True)
     src = next(p for p in d.glob('src.*') if not p.name.endswith('.part'))
