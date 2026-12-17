@@ -130,79 +130,154 @@ def to_notes(f0, voiced, gate, hop_t, onset_frames, min_d):
     return notes, m
 
 
-def analyze(jid, stems, sr0):
+METERS = {'2/4': (2, 4), '3/4': (3, 4), '4/4': (4, 4), '6/8': (2, 3), '9/8': (3, 3), '12/8': (4, 3)}
+meter_name = lambda M, sub: f'{M}/4' if sub == 4 else f'{M * 3}/8'
+
+
+def analyze(jid, stems, sr0, force=None):
     import librosa
-    SR, HOP = 22050, 512
+    SR, HOP, DH = 22050, 512, 256
     set_st(jid, stage='박자 분석 중', progress=0.58)
     S = {k: librosa.resample(v.astype(np.float32), orig_sr=sr0, target_sr=SR) for k, v in stems.items()}
     mix = sum(S.values()); dur = len(mix) / SR
     drums = S['drums']; harm = S['bass'] + S.get('guitar', 0) + S.get('piano', 0) + S['other']
     rms = lambda a: float(np.sqrt(np.mean(a ** 2)) + 1e-12)
+    z = lambda a: (a - a.mean()) / (a.std() + 1e-9)
 
-    # ---- 박자
+    # ---- 프레임 단위 특징 (한 번만 계산)
     oenv = librosa.onset.onset_strength(y=drums if rms(drums) > .15 * rms(mix) else mix, sr=SR, hop_length=HOP)
-    tempo, bf = librosa.beat.beat_track(onset_envelope=oenv, sr=SR, hop_length=HOP, units='frames')
-    tempo = float(np.atleast_1d(tempo)[0]) or 120.0
-    bt = librosa.frames_to_time(bf, sr=SR, hop_length=HOP)
-    if len(bt) < 8:
-        bt = np.arange(0, dur, 60 / tempo)
-    per = float(np.median(np.diff(bt)))
-    head = np.arange(bt[0] - per, -per * 0.5, -per)[::-1]; head = head[head >= 0]
-    tail = np.arange(bt[-1] + per, dur, per)
-    bt = np.concatenate([head, bt, tail])          # 곡 처음~끝까지 박 격자 채우기
-    nb = len(bt)
-    bounds = librosa.time_to_frames(np.append(bt, bt[-1] + per), sr=SR, hop_length=HOP)
-    sync = lambda X, agg=np.median: librosa.util.sync(np.atleast_2d(X), bounds, aggregate=agg)[:, 1:nb + 1]
-
-    # ---- 드럼 (킥/스네어/하이햇)
-    set_st(jid, stage='드럼 분석 중', progress=0.64)
-    DH = 256; Dd = np.abs(librosa.stft(drums, n_fft=2048, hop_length=DH)); fq = librosa.fft_frequencies(sr=SR, n_fft=2048)
-
-    def band_env(lo, hi):
+    omix = librosa.onset.onset_strength(y=mix, sr=SR, hop_length=DH); omix = omix / (np.median(omix) + 1e-9)
+    Dd = np.abs(librosa.stft(drums, n_fft=2048, hop_length=DH)); fq = librosa.fft_frequencies(sr=SR, n_fft=2048)
+    BANDS = {'kick': (30, 120, .25), 'snare': (1500, 5000, .25), 'hat': (7000, 11000, .2)}
+    ENV = {}
+    for k, (lo, hi, _) in BANDS.items():
         e = Dd[(fq >= lo) & (fq < hi)].sum(0)
         le = np.log1p(100 * e / (np.percentile(e, 99) + 1e-9))
         on = np.maximum(0, np.diff(le, prepend=le[0]))
-        return on / (np.percentile(on, 99.5) + 1e-9), e / (e.max() + 1e-9)
+        ENV[k] = (on / (np.percentile(on, 99.5) + 1e-9), e / (e.max() + 1e-9))
+    Cfr = librosa.feature.chroma_cqt(y=harm, sr=SR, hop_length=HOP, bins_per_octave=36)
+    Cbfr = librosa.feature.chroma_cqt(y=S['bass'], sr=SR, hop_length=HOP, fmin=librosa.note_to_hz('E1'), n_octaves=4)
+    hrfr = librosa.feature.rms(y=harm, hop_length=HOP)[0]; brfr = librosa.feature.rms(y=S['bass'], hop_length=HOP)[0]
 
-    hits, kick_env = [], None
-    for k, (lo, hi, dl) in {'kick': (30, 120, .25), 'snare': (1500, 5000, .25), 'hat': (7000, 11000, .2)}.items():
-        env, lev = band_env(lo, hi)
-        if k == 'kick':
-            kick_env = env
-        pk = librosa.util.peak_pick(env, pre_max=3, post_max=3, pre_avg=10, post_avg=10, delta=dl, wait=6)
-        for p in pk:
+    def at(env, hop, t, w):
+        i = int(round(t * SR / hop)); return float(env[max(0, i - w):i + w + 1].max(initial=0))
+
+    def fill(bt):                                  # 곡 처음~끝까지 박 격자 채우기
+        per = float(np.median(np.diff(bt)))
+        head = np.arange(bt[0] - per, -per * .5, -per)[::-1]; head = head[head >= 0]
+        return np.concatenate([head, bt, np.arange(bt[-1] + per, dur, per)]), per
+
+    def subdiv(bt):                                # 한 박 안에서 소리가 나는 위치: 1/3·2/3 vs 1/2·1/4
+        m = {}
+        for f in (.25, 1 / 3, .5, 2 / 3, .75):
+            m[f] = np.mean([at(omix, DH, bt[i] + f * (bt[i + 1] - bt[i]), 1) for i in range(len(bt) - 1)])
+        return (m[1 / 3] + m[2 / 3]) / 2, m[.5], (m[.25] + m[.75]) / 2
+
+    def feats(bt, sub):                            # 박마다 화음 + 드럼 패턴
+        nb = len(bt); per = float(np.median(np.diff(bt)))
+        bounds = librosa.time_to_frames(np.append(bt, bt[-1] + per), sr=SR, hop_length=HOP)
+        C = librosa.util.sync(Cfr, bounds, aggregate=np.median)[:, 1:nb + 1]
+        Cn = C / (np.linalg.norm(C, axis=0, keepdims=True) + 1e-9)
+        P = np.zeros((nb, 3 * sub))
+        for i in range(nb):
+            d = (bt[i + 1] - bt[i]) if i + 1 < nb else per
+            for j in range(sub):
+                for b, k in enumerate(BANDS):
+                    P[i, b * sub + j] = at(ENV[k][0], DH, bt[i] + j * d / sub, 2)
+        Pn = P / (np.linalg.norm(P, axis=1, keepdims=True) + 1e-9)
+        nov = np.r_[0, 1 - (Cn[:, 1:] * Cn[:, :-1]).sum(0)]
+        acc = z(P[:, 0]) + z(nov)                  # 킥 + 화음 바뀜 = 마디 첫 박 후보
+        return {'bt': bt, 'bounds': bounds, 'C': C, 'Cn': Cn, 'Pn': Pn, 'acc': acc}
+
+    def sim(F, L):                                 # L박 떨어진 박끼리 얼마나 닮았나
+        n = F['Cn'].shape[1]
+        if L >= n - 4:
+            return 0.
+        return float((F['Cn'][:, :-L] * F['Cn'][:, L:]).sum(0).mean() + (F['Pn'][:-L] * F['Pn'][L:]).sum(1).mean())
+
+    def phase_of(acc, M):
+        sc = [acc[p::M].mean() for p in range(M)]; p = int(np.argmax(sc)); return p, sc[p] - acc.mean()
+
+    # ---- 박 찾기
+    tempo0, bf = librosa.beat.beat_track(onset_envelope=oenv, sr=SR, hop_length=HOP, units='frames')
+    tempo0 = float(np.atleast_1d(tempo0)[0]) or 120.0
+    bt0 = librosa.frames_to_time(bf, sr=SR, hop_length=HOP)
+    if len(bt0) < 8:
+        bt0 = np.arange(0, dur, 60 / tempo0)
+    tri, half, quar = subdiv(bt0)
+    compound = tri > 1.25 * max(half, quar)
+    tp0 = 60 / float(np.median(np.diff(bt0)))
+    bt, info = bt0, {}
+
+    def regroup3():                                # 8분음표를 박으로 잡았을 때 → 3개씩 묶어 점4분음표 박으로
+        F = feats(fill(bt0)[0], 4); p, _ = phase_of(F['acc'], 3)
+        off = (p - (len(F['bt']) - len(bt0) - 0)) % 3 if False else 0
+        k = int(np.argmin(np.abs(bt0 - F['bt'][p])))
+        return bt0[k % 3::3]
+
+    if force in METERS:
+        M, sub = METERS[force]
+        if sub == 3 and not compound:
+            bt = regroup3()
+        info['forced'] = force
+    elif compound:
+        sub = 3; F = feats(fill(bt0)[0], 3)
+        s2, s3, s4 = sim(F, 2) + sim(F, 4), sim(F, 3) + sim(F, 6), sim(F, 4) + sim(F, 8)
+        if s3 > s2 + .15:
+            M = 3
+        else:
+            M = 4 if (s4 - s2 > .08 or tp0 < 80) else 2
+        info['scores'] = {'2': round(s2, 3), '3': round(s3, 3), '4': round(s4, 3)}
+    else:
+        sub = 4; F = feats(fill(bt0)[0], 4)
+        s3 = sim(F, 3) + sim(F, 6) + phase_of(F['acc'], 3)[1]
+        s4 = sim(F, 4) + sim(F, 8) + phase_of(F['acc'], 4)[1]
+        info['scores'] = {'3': round(s3, 3), '4': round(s4, 3)}
+        if s3 > s4 + .05:
+            if sim(F, 6) > sim(F, 3) + .08 and tp0 >= 130:   # 빠른 3박 = 사실은 6/8을 8분음표로 센 것
+                bt, M, sub = regroup3(), 2, 3
+            else:
+                M = 3
+        else:
+            M = 4
+    info.update(tri=round(float(tri), 2), half=round(float(half), 2), quarter=round(float(quar), 2))
+
+    bt, per = fill(bt)
+    tempo = 60 / float(np.median(np.diff(bt)))
+    nb = len(bt)
+    F = feats(bt, sub)
+    phase, _ = phase_of(F['acc'], M)
+    sync = lambda X, agg=np.median: librosa.util.sync(np.atleast_2d(X), F['bounds'], aggregate=agg)[:, 1:nb + 1]
+
+    # ---- 드럼 (킥/스네어/하이햇) → 박 + 세분 칸에 맞추기
+    set_st(jid, stage='드럼 분석 중', progress=0.64)
+    hits = []
+    for k, (lo, hi, dl) in BANDS.items():
+        env, lev = ENV[k]
+        for p in librosa.util.peak_pick(env, pre_max=3, post_max=3, pre_avg=10, post_avg=10, delta=dl, wait=6):
             if lev[p] < .04:
                 continue
             t = p * DH / SR; i = int(np.searchsorted(bt, t, 'right') - 1)
             if i < 0:
                 continue
             pl = (bt[i + 1] - bt[i]) if i + 1 < nb else per
-            s = int(round((t - bt[i]) / pl * 4))
-            if s >= 4:
+            s = int(round((t - bt[i]) / pl * sub))
+            if s >= sub:
                 i, s = i + 1, 0
             if i >= nb:
                 continue
             hits.append({'t': round(t, 3), 'k': k, 'i': i, 's': s, 'v': round(float(min(1, env[p])), 2)})
     uniq = {}
-    for h in hits:                                   # 같은 칸 중복 제거
+    for h in hits:
         key = (h['k'], h['i'], h['s'])
         if key not in uniq or uniq[key]['v'] < h['v']:
             uniq[key] = h
     hits = sorted(uniq.values(), key=lambda h: h['t'])
 
-    # ---- 코드용 크로마 + 마디 첫 박(다운비트)
+    # ---- 코드
     set_st(jid, stage='코드 분석 중', progress=0.70)
-    C = sync(librosa.feature.chroma_cqt(y=harm, sr=SR, hop_length=HOP, bins_per_octave=36))
-    Cb = sync(librosa.feature.chroma_cqt(y=S['bass'], sr=SR, hop_length=HOP, fmin=librosa.note_to_hz('E1'), n_octaves=4))
-    hr = sync(librosa.feature.rms(y=harm, hop_length=HOP)[0], np.mean)[0]
-    br = sync(librosa.feature.rms(y=S['bass'], hop_length=HOP)[0], np.mean)[0]
-    Cn = C / (np.linalg.norm(C, axis=0, keepdims=True) + 1e-9)
-    nov = np.r_[0, 1 - (Cn[:, 1:] * Cn[:, :-1]).sum(0)]
-    kb = np.array([kick_env[max(0, int(t * SR / DH) - 4):int(t * SR / DH) + 5].max(initial=0) for t in bt])
-    z = lambda a: (a - a.mean()) / (a.std() + 1e-9)
-    ph_score = [(z(kb) + z(nov))[p::4].mean() for p in range(4)]
-    phase = int(np.argmax(ph_score))
-
+    C, Cn = F['C'], F['Cn']
+    Cb = sync(Cbfr); hr = sync(hrfr, np.mean)[0]; br = sync(brfr, np.mean)[0]
     silent = hr < .1 * np.percentile(hr, 90)
     T = []
     for r in range(12):
@@ -216,13 +291,13 @@ def analyze(jid, stems, sr0):
     bpc = Cb.argmax(0); bact = br > .15 * np.percentile(br, 90)
     for i in range(nb):
         if bact[i]:
-            E[i, roots == bpc[i]] += .1               # 베이스 음 = 근음이면 가산점
+            E[i, roots == bpc[i]] += .1
         if silent[i]:
             E[i] = 0
     K = len(T); dp = E[0].copy(); back = np.zeros((nb, K), dtype=np.int16)
     for i in range(1, nb):
-        q = (i - phase) % 4
-        lam = .15 * (.4 if q == 0 else .75 if q == 2 else 1.3)   # 마디 첫 박에서 코드가 잘 바뀌도록
+        q = (i - phase) % M
+        lam = .15 * (.4 if q == 0 else .75 if (M % 2 == 0 and q == M // 2) else 1.3)
         b = int(dp.argmax()); sw = dp[b] - lam
         back[i] = np.where(dp >= sw, np.arange(K), b)
         dp = np.maximum(dp, sw) + E[i]
@@ -230,6 +305,8 @@ def analyze(jid, stems, sr0):
     for i in range(nb - 1, 0, -1):
         path[i - 1] = back[i][path[i]]
     chords = [None if silent[i] else [int(T[path[i]][0]), T[path[i]][1]] for i in range(nb)]
+    meter = {'M': M, 'sub': sub, 'name': meter_name(M, sub), **info}
+    acc = [round(float(x), 2) for x in F['acc']]
 
     # ---- 조성
     prof = (C * hr).sum(1)
@@ -281,6 +358,7 @@ def analyze(jid, stems, sr0):
     level = {k: round(float(np.percentile(v, 90) / ref), 3) for k, v in R.items()}
 
     return {'duration': round(dur, 2), 'tempo': round(tempo, 1), 'key': [int(kr), kmode], 'phase': phase,
+            'meter': meter, 'acc': acc,
             'beats': [round(float(t), 3) for t in bt], 'chords': chords, 'drums': hits,
             'bass': {'notes': bass_notes}, 'vocals': vocal, 'parts': parts,
             'activity': {'hop': .25, 'stems': activity}, 'level': level}
