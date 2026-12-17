@@ -508,6 +508,7 @@ def delete(jid: str):
 
 
 app.mount('/files', StaticFiles(directory=JOBS), name='files')
+app.mount('/lib', StaticFiles(directory=ROOT / 'lib'), name='lib')
 
 if __name__ == '__main__':
     import uvicorn
