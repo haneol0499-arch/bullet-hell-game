@@ -55,7 +55,7 @@ pre.tb:hover{background:#1a1f2e}pre.tb.now{background:#2a230c}
 pre.tb .hd{color:var(--acc);font-weight:700}pre.tb .bn{color:#6b7590}
 pre.tb b.cur{background:var(--acc);color:#111;font-weight:700}
 .diag{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-#score{background:#f8f5ee;border-radius:10px;padding:6px 2px;max-height:600px;overflow:auto;margin-top:8px}
+#score{position:relative;background:#f8f5ee;border-radius:10px;padding:6px 2px;max-height:600px;overflow:auto;margin-top:8px}
 .sys{position:relative;cursor:pointer}.sys svg{display:block}
 .scur{position:absolute;width:3px;margin-left:-1px;background:#ff7a00cc;top:24px;height:190px;pointer-events:none;display:none;border-radius:2px}
 .diag div{text-align:center;font-weight:700;font-size:.85rem;background:#0b0d14;border-radius:8px;padding:4px 2px 0}
@@ -378,7 +378,7 @@ function renderScore(){const box=$('score');scoreDirty=false;if(!TAB)return;
   const div=document.createElement('div');div.className='sys';box.appendChild(div);
   const rd=new VF.Renderer(div,VF.Renderer.Backends.SVG);rd.resize(W,H);const ctx=rd.getContext();
   const cur=document.createElement('div');cur.className='scur';div.appendChild(cur);
-  const cnt=Math.min(per,BARS.length-j0),extra=70+(j0==0?28:0)+Math.abs(keyFlat()?[0,5,0,3,0,1,0,0,4,0,2,0][R.key[0]]:0)*8,bw=(W-extra-4)/cnt;let x=2;
+  const cnt=Math.min(per,BARS.length-j0),extra=70+(j0==0?28:0)+[0,5,2,3,4,1,6,1,4,3,2,5][(R.key[0]+(R.key[1]=='major'?0:3))%12]*9,bw=(W-extra-4)/cnt;let x=2;
   for(let j=j0;j<j0+cnt;j++){const first=j==j0,w=bw+(first?extra:0),b=BARS[j],n=(b[1]-b[0])*sub;
    const st=new VF.Stave(x,40,w),tb=new VF.TabStave(x,140,w).setNumLines(4);
    if(first){st.addClef('bass').addKeySignature(ks);tb.addClef('tab')}
@@ -417,7 +417,7 @@ function ptStep(pts,x){for(let k=1;k<pts.length;k++)if(x<=pts[k][1]){const [a,xa
 function scoreTick(t){if(scoreDirty)renderScore();if(!SCORE)return;const i=beatAt(t),j=barOf(i),B=SCORE.bars[j];if(!B)return;
  const sub=MT().sub,sp=(i-BARS[j][0])*sub+Math.max(0,Math.min(.999,(t-R.beats[i])/beatLen(i)))*sub;
  if(scoreSys&&scoreSys!==B.cur)scoreSys.style.display='none';scoreSys=B.cur;B.cur.style.display='block';B.cur.style.left=ptX(B.pts,sp)+'px';
- if(playing){const box=$('score'),top=B.div.offsetTop-box.offsetTop;if(top<box.scrollTop||top+B.div.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=top-6}}
+ if(playing){const box=$('score'),top=B.div.offsetTop;if(top<box.scrollTop||top+B.div.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=top-6}}
 let rsT=0;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{scoreDirty=true;if(R&&!$('pB').hidden)renderScore()},300)});
 
 // ================= 분해 보기 (타임라인) =================
