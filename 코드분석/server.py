@@ -560,7 +560,7 @@ LOGIN_HTML = '''<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta
 form{background:#171b27;border:1px solid #262c3c;border-radius:14px;padding:26px;width:min(92vw,340px)}h1{font-size:1.2rem;margin:0 0 14px}
 input{width:100%;box-sizing:border-box;background:#0b0d14;color:#eef0f6;border:1px solid #262c3c;border-radius:9px;padding:11px;font:inherit;margin-bottom:10px}
 button{width:100%;font:inherit;font-weight:700;border:0;border-radius:9px;padding:11px;background:#ffb703;color:#111;cursor:pointer}p{color:#ff7b7b;font-size:.85rem;margin:0 0 10px}</style></head>
-<body><form method="post" action="/login"><h1>🎸 코드 따기 스튜디오</h1>%s<input type="password" name="password" placeholder="비밀번호" autofocus autocomplete="current-password"><button>들어가기</button></form></body></html>'''
+<body><form method="post" action="/login"><h1>🎸 코드 따기 스튜디오</h1>{MSG}<input type="password" name="password" placeholder="비밀번호" autofocus autocomplete="current-password"><button>들어가기</button></form></body></html>'''
 
 
 def remote(req):
@@ -573,7 +573,7 @@ async def guard(req: Request, call_next):
         return await call_next(req)
     if req.url.path.startswith(('/api', '/files')):
         return JSONResponse({'detail': '로그인이 필요해요'}, status_code=401)
-    return HTMLResponse(LOGIN_HTML % '')
+    return HTMLResponse(LOGIN_HTML.replace("{MSG}", ""))
 
 
 @app.post('/login')
@@ -581,10 +581,10 @@ async def login(req: Request, password: str = Form('')):
     ip = req.headers.get('cf-connecting-ip', 'local'); now = time.time()
     f = [t for t in FAILS.get(ip, []) if now - t < 600]
     if len(f) >= 8:
-        return HTMLResponse(LOGIN_HTML % '<p>여러 번 틀려서 10분 동안 막혔어요.</p>', status_code=429)
+        return HTMLResponse(LOGIN_HTML.replace("{MSG}", '<p>여러 번 틀려서 10분 동안 막혔어요.</p>'), status_code=429)
     if not hmac.compare_digest(password.strip().encode(), PASSWORD.encode()):
         FAILS[ip] = f + [now]; time.sleep(1)
-        return HTMLResponse(LOGIN_HTML % '<p>비밀번호가 달라요.</p>', status_code=401)
+        return HTMLResponse(LOGIN_HTML.replace("{MSG}", '<p>비밀번호가 달라요.</p>'), status_code=401)
     FAILS.pop(ip, None)
     r = RedirectResponse('/', status_code=303)
     r.set_cookie('cs', TOKEN, max_age=60 * 60 * 24 * 30, httponly=True, samesite='lax', secure=remote(req))
