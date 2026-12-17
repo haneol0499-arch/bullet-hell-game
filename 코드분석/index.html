@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>코드 따기 스튜디오</title>
+<script>if(!/^(127\.0\.0\.1|localhost)$/.test(location.hostname)&&!/trycloudflare/.test(location.hostname)&&!location.pathname.endsWith('/')&&!location.pathname.endsWith('.html'))location.replace(location.pathname+'/'+location.search+location.hash)</script>
 <style>
 :root{--bg:#0e1017;--card:#171b27;--ink:#eef0f6;--mute:#8c95aa;--acc:#ffb703;--line:#262c3c}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -110,11 +111,12 @@ pre.tb b.cur{background:var(--acc);color:#111;font-weight:700}
  <label class="hint">🥢 메트로놈 <input type="checkbox" id="metro"></label><label class="hint">♭ 표기 <input type="checkbox" id="flat"></label>
 </div></div>
 
-<script src="/lib/vexflow.js"></script>
+<script src="lib/vexflow.js"></script>
+<script src="lib/local.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const NS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'],NF=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-const STEM={vocals:['보컬','🎤','#ff7aa8'],drums:['드럼','🥁','#ffb703'],bass:['베이스','🎸','#4cc9f0'],guitar:['기타','🎸','#7ddc8f'],piano:['피아노','🎹','#b79cff'],other:['그 외','🎻','#c8c8c8']};
+const STEM={mix:['전체 음원','🎵','#ffb703'],vocals:['보컬','🎤','#ff7aa8'],drums:['드럼','🥁','#ffb703'],bass:['베이스','🎸','#4cc9f0'],guitar:['기타','🎸','#7ddc8f'],piano:['피아노','🎹','#b79cff'],other:['그 외','🎻','#c8c8c8']};
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
 const nn=()=>$('flat').checked?NF:NS;
 const pcn=p=>nn()[p];
@@ -134,7 +136,16 @@ async function submit(fd){try{const {id}=await api('/api/jobs',{method:'POST',bo
 $('go').onclick=()=>{const u=$('url').value.trim();if(!u)return;const fd=new FormData();fd.append('url',u);submit(fd)};
 $('url').onkeydown=e=>{if(e.key=='Enter')$('go').click()};
 $('fb').onclick=()=>$('file').click();
-$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);submit(fd);e.target.value=''};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value='';if(LOCAL){runLocal(f);return}const fd=new FormData();fd.append('file',f);submit(fd)};
+// ---- 서버가 없으면(예: Vercel) 브라우저 전용 모드: 이 기기에서 직접 분석
+let LOCAL=false;
+async function detectMode(){try{const r=await fetch('/api/jobs',{cache:'no-store'});if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw 0;LOCAL=false;recent();if(location.hash.length>1)watch(location.hash.slice(1))}
+ catch(e){LOCAL=true;$('url').hidden=true;$('go').hidden=true;$('fb').textContent='📁 음악 파일 올리기';$('fb').classList.remove('sec');
+  $('srv').innerHTML='🌐 <b>브라우저 분석 모드</b> — 음악 파일(mp3·m4a·wav 등)을 올리면 이 기기에서 바로 분석해요. 파일은 어디에도 업로드되지 않아요.<br>※ 악기 분리(드럼·베이스 따로 듣기)와 유튜브 주소 분석은 PC 서버 모드에서만 돼요.'}}
+let localBusy=false;
+async function runLocal(file,force){if(localBusy)return;localBusy=true;$('fb').disabled=true;
+ try{const res=await LocalAnalyze(file,{force,onProgress:(m,p)=>status(esc(m)+' '+Math.round(p*100)+'%',p)});status('✔ 분석 완료',1);await open(res)}
+ catch(e){console.error(e);status('<span class="err">분석 실패: '+esc(e.message||e)+'</span>',0)}finally{localBusy=false;$('fb').disabled=false}}
 function status(h,p){$('stBox').hidden=false;$('st').innerHTML=h;$('pg').style.width=(p*100)+'%'}
 async function watch(id){JOB=id;
  while(JOB==id){let s;try{s=await api('/api/jobs/'+id)}catch(e){status('<span class="err">'+esc(e.message)+'</span>',0);return}
@@ -153,7 +164,7 @@ function vnow(){if(!playing||!AC)return now();const n=now();if(AC.getOutputTimes
  return Math.max(0,n-(AC.outputLatency||AC.baseLatency||0))}
 async function loadStems(){
  if(AC)AC.close();AC=new AudioContext({sampleRate:32000});master=AC.createGain();master.connect(AC.destination);BUF={};GAIN={};$('pp').disabled=true;
- let n=0;await Promise.all(R.stems.map(async k=>{const b=await (await fetch(`/files/${R.id}/${k}.flac`)).arrayBuffer();BUF[k]=await AC.decodeAudioData(b);
+ let n=0;await Promise.all(R.stems.map(async k=>{const b=R._ab?R._ab.slice(0):await (await fetch(`/files/${R.id}/${k}.flac`)).arrayBuffer();BUF[k]=await AC.decodeAudioData(b);
   GAIN[k]=AC.createGain();GAIN[k].connect(master);status(`트랙 불러오는 중... ${++n}/${R.stems.length}`,n/R.stems.length)}));
  applyGain();$('stBox').hidden=true;$('pp').disabled=false}
 function stopSrc(){SRC.forEach(s=>{try{s.stop()}catch(e){}});SRC=[]}
@@ -197,8 +208,7 @@ const tempoTxt=(bpm,m=MT())=>m.sub==3?`♩. = ${Math.round(bpm)}`:`♩ = ${Math.
 async function open(res){if(playing)pause();R=res;off=0;VR=BR=null;lastBar=-2;ovBg=null;VOL={};MUTE={};SOLO={};
  $('res').hidden=false;$('dock').hidden=false;$('ttl').textContent=R.title;
  const flatKeys=R.key[1]=='major'?[5,10,3,8,1,6]:[2,7,0,5,10,3];$('flat').checked=flatKeys.includes(R.key[0]);
- makeBars();badges();stemsUI();chart();drumGrid(-1);buildTabs();ytOpen(R.youtube);recent();
- history.replaceState(null,'','#'+R.id);await loadStems()}
+ makeBars();badges();stemsUI();chart();drumGrid(-1);buildTabs();ytOpen(R.youtube);if(!LOCAL){recent();history.replaceState(null,'','#'+R.id)}await loadStems()}
 function makeBars(){const M=MT().M;BARS=[];let i=0;if(R.phase>0){BARS.push([0,R.phase]);i=R.phase}for(;i<R.beats.length;i+=M)BARS.push([i,Math.min(i+M,R.beats.length)]);
  $('chartHint').textContent=`한 칸 = 한 마디(${MT().name}, ${M}박) · 눌러서 이동`;ovBg=null}
 function badges(){const k=R.key,m=MT();
@@ -211,7 +221,7 @@ async function setMeter(v){const m=MT();
  if(v!='auto'&&MFAM[v][1]==m.sub&&R.acc){   // 같은 계열(x/4끼리, x/8끼리)은 바로 다시 묶기
   const M=MFAM[v][0],sc=[...Array(M)].map((_,p)=>{let a=0,n=0;for(let i=p;i<R.acc.length;i+=M){a+=R.acc[i];n++}return a/n});
   R.meter={...m,M,name:v,forced:v};R.phase=sc.indexOf(Math.max(...sc));makeBars();badges();chart();renderTabs();lastBar=-2;return}
- if(playing)pause();const fd=new FormData();fd.append('meter',v);   // 박 단위가 바뀌면 서버에서 다시 분석
+ if(playing)pause();if(LOCAL){runLocal(null,v=='auto'?null:v);return}const fd=new FormData();fd.append('meter',v);   // 박 단위가 바뀌면 서버에서 다시 분석
  try{await api(`/api/jobs/${R.id}/meter`,{method:'POST',body:fd});watch(R.id)}catch(e){alert('다시 분석 실패: '+e.message)}}
 $('flat').onchange=()=>{if(R){badges();chart();renderTabs();lastBar=-2}};
 const beatAt=t=>{const b=R.beats;let lo=0,hi=b.length-1;if(t<b[0])return 0;while(lo<hi){const m=(lo+hi+1)>>1;if(b[m]<=t)lo=m;else hi=m-1}return lo};
@@ -223,7 +233,7 @@ function stemsUI(){
  $('stems').innerHTML=R.stems.map(k=>{const [n,ic,c]=STEM[k]||[k,'🎵','#888'],lv=R.level[k]||0;
   return`<div class="stem" data-k="${k}"><b><u style="background:${c}"></u>${ic} ${n}<small>${lv<.03?'거의 없음':lv<.15?'조금 사용':'많이 사용'}</small></b>
   <input type="range" min="0" max="150" value="100" data-v="${k}"><div class="ms"><button data-m="${k}">M</button> <button data-s="${k}">S</button></div>
-  <canvas data-c="${k}"></canvas><a href="/files/${R.id}/${k}.flac" download="${esc(R.title)} - ${n}.flac" title="이 트랙 내려받기">⬇</a></div>`}).join('');
+  <canvas data-c="${k}"></canvas>${R.local?'<span></span>':`<a href="/files/${R.id}/${k}.flac" download="${esc(R.title)} - ${n}.flac" title="이 트랙 내려받기">⬇</a>`}</div>`}).join('');
  $('stems').querySelectorAll('[data-v]').forEach(el=>el.oninput=()=>{VOL[el.dataset.v]=el.value/100;applyGain()});
  $('stems').querySelectorAll('[data-m]').forEach(el=>el.onclick=()=>{const k=el.dataset.m;MUTE[k]=!MUTE[k];el.classList.toggle('on',MUTE[k]);applyGain()});
  $('stems').querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{const k=el.dataset.s;SOLO[k]=!SOLO[k];el.classList.toggle('on',SOLO[k]);applyGain()});
@@ -546,5 +556,5 @@ function frame(){requestAnimationFrame(frame);if(!R||!AC)return;let t=now();
  const vt=vnow();drawTL(vt);drawStems(vt);drawOV(vt);tabTick(vt);ytSync();metroTick();liveBpm(t)}
 requestAnimationFrame(frame);
 addEventListener('resize',()=>{$('stems').querySelectorAll('canvas').forEach(c=>c._bg=null);ovBg=null});
-recent();if(location.hash.length>1)watch(location.hash.slice(1));
+detectMode();
 </script></body></html>
