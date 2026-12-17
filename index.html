@@ -68,8 +68,8 @@ let S,P,E,B,EB,G,FX,IT,keys={},drag=null;
 // ===== 기체 / 유물 / 저장 데이터 =====
 const SHIPS=[
  {n:'APEX STRIKER',d:'균형형 · HP 5',ab:3,cost:0,img:'ship0',hp:5,spd:1,dmg:1,fr:1,c:'#4cf'},
- {n:'PHOENIX BOMBER',d:'화염방사 · HP 6 · 피해 +15% · 폭탄 +1 · 속도 -10%',ab:0,cost:200,img:'ship1',wp:'fire',hp:6,spd:.9,dmg:1.15,fr:1,bomb:1,c:'#f73'},
- {n:'SHADOW PHANTOM',d:'파동포 · HP 4 · 속도·공속 +15% · 실드 +1',ab:5,cost:300,img:'ship2',wp:'wave',hp:4,spd:1.15,dmg:1,fr:1.15,sh:1,c:'#5f6'}];
+ {n:'PHOENIX BOMBER',d:'화염방사 · HP 6 · 피해 +15% · 폭탄 +1 · 속도 -10%',ab:-1,cost:200,img:'ship1',wp:'fire',hp:6,spd:.9,dmg:1.15,fr:1,bomb:1,c:'#f73'},
+ {n:'SHADOW PHANTOM',d:'파동포 · HP 4 · 속도·공속 +15% · 실드 +1',ab:-1,cost:300,img:'ship2',wp:'wave',hp:4,spd:1.15,dmg:1,fr:1.15,sh:1,c:'#5f6'}];
 // 기체 특수 능력 (index는 SHIPS[].ab) — 1·2·4번은 사용 안 함
 const RELICS=[
  {n:'불사조 재점화',d:'쓰러지면 한 번 HP 3으로 부활',c:'#f84'},
@@ -263,7 +263,7 @@ function update(dt){ZAP=ZAP.filter(z=>(z.l-=dt)>0);
  // 무기
  const f=fr(),m=dm();
  if(wp()=='fire'){if((P.cd[0]-=dt)<=0){const ev=P.ev[0],l=P.atk[0],n=ev?4:FW.n[l],sp=ev?.42:FW.sp[l];P.cd[0]=.07/f;P.mz=.04;
-  for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*2*sp,v=440+Math.random()*80;shot(P.x,P.y-14,Math.cos(a)*v,Math.sin(a)*v,(ev?6:FW.d[l])*m,{fire:1,pierce:ev?3:1,r:7,l:(ev?.42:.24+l*.025),c:ev?'#f4c':'#f80',ev})}}}
+  for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*2*sp,v=440+Math.random()*80;shot(P.x,P.y-14,Math.cos(a)*v,Math.sin(a)*v,(ev?6:FW.d[l])*m,{fire:1,pierce:ev?3:1,r:7,l:(ev?.84:.48+l*.05),c:ev?'#f4c':'#f80',ev})}}}
  else if(wp()=='wave'){if((P.cd[0]-=dt)<=0){const ev=P.ev[0],l=P.atk[0],n=ev?3:WV.n[l];P.cd[0]=(ev?.4:.5)/f;P.mz=.08;
   for(let i=0;i<n;i++){const o=i-(n-1)/2,a=-Math.PI/2+o*.28;shot(P.x,P.y-14,Math.cos(a)*380,Math.sin(a)*380,(ev?30:WV.d[l])*m,{wave:1,pierce:99,r:12,grow:ev?110:WV.gr[l],l:1.6,c:ev?'#f5f':'#5df'})}}}
  else if((P.cd[0]-=dt)<=0){const ev=P.ev[0],l=P.atk[0],n=ev?4:WB.n0[l];P.cd[0]=(ev?.12:.2)/f;P.mz=.06;
@@ -366,7 +366,7 @@ const FW={n:[0,1,1,2,2,3],d:[0,3.2,3.8,4,4.6,5.2],sp:[0,.18,.22,.26,.3,.34]},WV=
 const wp=()=>SH().wp||'blast';
 const EZ={n:[0,4,6,8,10,12],r:[0,140,160,180,200,230],d:[0,5,6,7,8,9],cd:[0,1.1,1.05,1,.95,.9]};let ZAP=[],HOLES=[];
 const BH={r:[0,60,68,76,85,95],d:[0,18,23,28,34,40]},RG={d:[0,40,52,64,78,92],cd:[0,2.4,2.3,2.2,2.1,2]},rg=()=>1+.1*P.pas[5],NS={n:[0,3,4,5,6,7],d:[0,6,7,8,9,10]};
-const AST=[l=>wp()=='fire'?[['갈래',FW.n[l]],['피해',FW.d[l]],['사거리',Math.round(100+l*12)]]:wp()=='wave'?[['파동',WV.n[l]],['피해',WV.d[l]],['확산',WV.gr[l]]]:[['줄기',WB.n0[l]],['피해',WB.d0[l]]],l=>[['발수',WB.n1[l]],['피해',WB.d1[l]]],l=>[['대상',EZ.n[l]],['범위',EZ.r[l]],['피해',EZ.d[l]]],
+const AST=[l=>wp()=='fire'?[['갈래',FW.n[l]],['피해',FW.d[l]],['사거리',Math.round(200+l*24)]]:wp()=='wave'?[['파동',WV.n[l]],['피해',WV.d[l]],['확산',WV.gr[l]]]:[['줄기',WB.n0[l]],['피해',WB.d0[l]]],l=>[['발수',WB.n1[l]],['피해',WB.d1[l]]],l=>[['대상',EZ.n[l]],['범위',EZ.r[l]],['피해',EZ.d[l]]],
  l=>[['광선 폭',WB.w3[l]],['초당 피해',WB.d3[l]]],l=>[['발수',WB.n4[l]],['튕김',WB.b4[l]],['피해',WB.d4[l]]]];
 const PST=[l=>'공격 속도 +'+8*l+'%',l=>'이동 속도 +'+6*l+'%',l=>'최대 HP +'+Math.ceil(l/2),l=>'피해량 +'+8*l+'%',l=>'흡수 범위 +'+30*l+'%',l=>'범위 +'+10*l+'%',l=>'치명타 +'+6*l+'%',l=>(32-l*4)+'초마다 HP 1'];
 AST.push(l=>[['범위',BH.r[l]],['초당 피해',BH.d[l]]],l=>[['피해',RG.d[l]],['쿨',RG.cd[l]+'s']],l=>[['개수',NS.n[l]],['피해',NS.d[l]]]);
@@ -442,8 +442,8 @@ function end(win){
 function hangar(){
  if(S)S.state='menu';
  ov.innerHTML=`<h2>격납고</h2><p>Gold <b style="color:#fd5">${SV.coin}</b></p>
- <h3>기체 (기체마다 특수 능력 보유)</h3><div class="row">${SHIPS.map((s,i)=>{const own=SV.ships.includes(i),ab=RELICS[s.ab];
-  return`<div class="c sh ${SV.ship==i?'on':''}" data-s="${i}"><img src="assets/${s.img}.png"><b>${s.n}</b><small>${s.d}</small><small style="color:${ab.c}">★ ${ab.n}: ${ab.d}</small><i>${own?(SV.ship==i?'출격 기체':'선택'):(SV.coin>=s.cost?'구매 ':'🔒 ')+s.cost+' Gold'}</i></div>`}).join('')}</div>
+ <h3>기체</h3><div class="row">${SHIPS.map((s,i)=>{const own=SV.ships.includes(i),ab=RELICS[s.ab];
+  return`<div class="c sh ${SV.ship==i?'on':''}" data-s="${i}"><img src="assets/${s.img}.png"><b>${s.n}</b><small>${s.d}</small>${ab?`<small style="color:${ab.c}">★ ${ab.n}: ${ab.d}</small>`:''}<i>${own?(SV.ship==i?'출격 기체':'선택'):(SV.coin>=s.cost?'구매 ':'🔒 ')+s.cost+' Gold'}</i></div>`}).join('')}</div>
  <h3>업적 (달성 시 새 스킬 해금)</h3><div style="font-size:13px;line-height:1.7;text-align:left">${ACH.map((a,i)=>{const d=SV.ach.includes(i);return`<div style="color:${d?'#7f7':'#aaa'}">${d?'🏆':'🔒'} <b>${a.n}</b> · ${a.d} (${Math.min(SV[a.k],a.g)}/${a.g}) → ${achUn(i)}</div>`}).join('')}</div>
  <div><button id="sb">출격</button></div>
  <p class="hint">이동: 방향키/WASD·드래그 · Shift 저속 · X/Space 폭탄(모바일: 우측 상단) · 레벨업 1~4</p>`;
