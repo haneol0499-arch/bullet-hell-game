@@ -50,7 +50,7 @@ const PAS=[
  {n:'치명 렌즈',d:'치명타 확률 +6% (피해 2배)',lock:1},
  {n:'재생 나노봇',d:'일정 시간마다 HP 1 회복 (단계마다 주기 단축)',lock:2}];
 // 업적 (달성 시 위 lock 번호의 스킬 해금)
-const ACH=[{n:'학살자',d:'적 누적 처치 300 (쉬움 · 약 5분)',k:'tk',g:300},{n:'보스 헌터',d:'보스 누적 처치 15 (보통 · 약 15분)',k:'tb',g:15},{n:'성장의 끝',d:'한 판에서 Lv 30 달성 (어려움 · 약 30분)',k:'blv',g:30}];
+const ACH=[{n:'학살자',d:'적 누적 처치 300 (쉬움)',k:'tk',g:300},{n:'보스 헌터',d:'보스 누적 처치 15 (보통)',k:'tb',g:15},{n:'성장의 끝',d:'한 판에서 Lv 30 달성 (어려움)',k:'blv',g:30}];
 const MAXSLOT=4,unl=o=>o.lock===undefined||SV.ach.includes(o.lock),achUn=i=>{const a=ATK.find(x=>x.lock===i),q=PAS.find(x=>x.lock===i);return`공격 ${a.n} + 패시브 ${q.n} (진화: ${a.ev})`};
 const MAXLV=5;
 // 레벨별 수치표 (index 0 = 미보유, 1~5 = 단계)
