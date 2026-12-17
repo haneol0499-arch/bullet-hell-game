@@ -383,7 +383,7 @@ function levelUp(){sfx('lvl');
  S.pool=pool;
  SV.blv=Math.max(SV.blv,P.lv);checkAch();
  ov.innerHTML='<h2>LEVEL UP! Lv.'+P.lv+'</h2><p class="hint">숫자 키 또는 클릭으로 선택 · 초록색 = 이번에 오르는 수치<br>슬롯 공격 '+na+'/4 · 패시브 '+np+'/4</p>'+pool.map((o,j)=>{
-  if(o.k=='h')return`<div class="c up"><div class="ic">❤</div><div><b>${j+1}. 수리</b><small>HP 완전 회복</small></div></div>`;
+  if(o.k=='h')return`<div class="c up"><div class="ic">💰</div><div><b>${j+1}. 보너스 Gold</b><small>보유 스킬이 모두 최대 강화! +50 Gold</small></div></div>`;
   if(o.k=='a'){const a=ATK[o.i],l=P.atk[o.i],pl=P.pas[a.p],evo=l+1==MAXLV&&pl>0;
    const st=AST[o.i](l+1).map(([k,v],x)=>{const ov=l?AST[o.i](l)[x][1]:null;return ov===null?`${k} ${v}`:ov==v?`${k} ${v}`:`${k} ${ov} → <span class="chg">${v}</span>`}).join(' · ');
    return`<div class="c up ${evo?'ev':''}"><div class="ic"><img src="assets/p_${AIC[o.i]}.png"></div><div><b>${j+1}. <span class="tag">공격</span>${a.n} ${l?'':'<span class="chg">NEW</span>'}${pips(l)}</b>`+
@@ -402,7 +402,7 @@ function openChest(){sfx('chest');
  const early=ri()<5,rr=Math.random(),n0=rr<.1?4:rr<.3?3:rr<.7?2:1,n=early?Math.min(2,n0):n0,res=[];
  const aic=i=>`<img src="assets/p_${AIC[i]}.png">`;
  for(let k=0;k<n;k++){const pool=[];ATK.forEach((a,i)=>{if(P.atk[i]>0&&P.atk[i]<MAXLV)pool.push(['a',i])});PAS.forEach((q,i)=>{if(P.pas[i]>0&&P.pas[i]<MAXLV)pool.push(['p',i])});
-  if(!pool.length){P.bomb++;res.push({ic:'💣',h:'보유 스킬이 모두 최대! 폭탄 +1'});break}
+  if(!pool.length){S.gb=(S.gb||0)+50;res.push({ic:'💰',h:'보유 스킬이 모두 최대! <b style="color:#fd5">+50 Gold</b>'});break}
   const [t,i]=pool[Math.random()*pool.length|0];
   if(t=='a'){P.atk[i]++;res.push({ic:aic(i),h:`<span class="tag">공격</span>${ATK[i].n} Lv${P.atk[i]-1} → <span class="chg">${P.atk[i]}</span>${pips(P.atk[i]-1)}`})}
   else{P.pas[i]++;if(i==2){if(P.pas[2]%2)P.mhp++;P.hp=Math.min(P.mhp,P.hp+1)}res.push({ic:PIC[i],h:`<span class="tag" style="background:#a60">패시브</span>${PAS[i].n} Lv${P.pas[i]-1} → <span class="chg">${P.pas[i]}</span>${pips(P.pas[i]-1)}`})}}
@@ -423,7 +423,7 @@ function openChest(){sfx('chest');
 }
 function pick(j){
  const o=S.pool[j];if(!o)return;
- if(o.k=='h')P.hp=P.mhp;
+ if(o.k=='h'){S.gb=(S.gb||0)+50;msg('+50 Gold')}
  else if(o.k=='a')P.atk[o.i]++;
  else{P.pas[o.i]++;if(o.i==2){if(P.pas[2]%2)P.mhp++;P.hp=Math.min(P.mhp,P.hp+1)}}
  checkEvo();
@@ -432,7 +432,7 @@ function pick(j){
 function end(win){
  S.state='over';S.shake=S.hf=0;
  // 정산: 처치 수 + 클리어 라운드×25 (+ 올클리어 300), 황금 톱니 +50%
- const coin=Math.round((S.kills+S.rc*25+(S.inf?300:0))*(RL(2)?1.5:1));
+ const coin=Math.round((S.kills+S.rc*25+(S.inf?300:0))*(RL(2)?1.5:1))+(S.gb||0);
  SV.coin+=coin;SV.runs++;checkAch();save();
  ov.innerHTML=`<h2>${S.inf?'무한 모드 종료':'GAME OVER'}</h2><p>도달: ${S.inf?'무한 모드 '+rname():S.st+'-'+S.rd} · Lv.${P.lv} · 처치 ${S.kills}</p>${S.inf?'<p style="color:#fd5">5-5 클리어 보너스 +300</p>':''}
   <p style="font-size:20px">Gold <b style="color:#fd5">+${coin}</b> (보유 ${SV.coin})</p>${S.newAch&&S.newAch.length?S.newAch.map(i=>`<p style="color:#fd5">🏆 ${ACH[i].n} — ${achUn(i)} 해금</p>`).join(''):''}<button id="hb">격납고로</button>`;
