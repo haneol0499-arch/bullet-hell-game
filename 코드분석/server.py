@@ -170,7 +170,7 @@ def mono(notes, f0m=None, hop_t=None):
             seg = f0m[a:b]; seg = seg[np.isfinite(seg)]
             if len(seg) >= 3:
                 pm = int(np.round(np.median(seg)))
-                if abs(pm - n['m']) in (12, 24) or abs(pm - n['m']) == 1:
+                if abs(pm - n['m']) in (12, 24):
                     n['m'] = pm
         if out and out[-1]['t'] + out[-1]['d'] > n['t']:
             out[-1]['d'] = round(n['t'] - out[-1]['t'], 3)
@@ -481,7 +481,7 @@ def analyze(jid, stems, sr0, force=None):
     return {'duration': round(dur, 2), 'tempo': round(tempo, 1), 'key': [int(kr), kmode], 'phase': phase,
             'meter': meter, 'acc': acc, 'strum': strum,
             'beats': [round(float(t), 3) for t in bt], 'chords': chords, 'drums': hits,
-            'bass': {'notes': bass_notes}, 'vocals': vocal, 'parts': parts,
+            'bass': {'notes': bass_notes, 'ghost': bass_ghost}, 'guitar': guitar, 'vocals': vocal, 'parts': parts,
             'activity': {'hop': .25, 'stems': activity}, 'level': level}
 
 
