@@ -178,8 +178,18 @@
     const chords = path.map((k, i) => hr[i] < .1 * hp ? null : [T[k][0], T[k][1]]);
     // 조성
     const prof = new Array(12).fill(0); C.forEach((c, i) => c.forEach((x, p) => prof[p] += x * hr[i]));
+    // 조성 = 코드들이 그 조의 기본 화음에 얼마나 들어맞나 + 으뜸화음 비중 + 음 분포
+    const simp = c => [c[0], c[1].startsWith('m') && c[1] != 'maj7' ? 'm' : c[1] == 'dim' ? 'dim' : ''];
+    const DIA = { major: [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm'], [11, 'dim']], minor: [[0, 'm'], [2, 'dim'], [3, ''], [5, 'm'], [7, 'm'], [7, ''], [8, ''], [10, '']] };
+    const act = chords.filter(Boolean).map(simp), first = act[0], last = act[act.length - 1];
     let kb = [-9, 0, 'major'];
-    for (let r = 0; r < 12; r++) for (const [pf, md] of [[KMAJ, 'major'], [KMIN, 'minor']]) { const c = corr(pf.map((_, p) => pf[(p - r + 12) % 12]), prof); if (c > kb[0]) kb = [c, r, md] }
+    for (let r = 0; r < 12; r++) for (const [pf, md] of [[KMAJ, 'major'], [KMIN, 'minor']]) {
+      const dia = DIA[md].map(([x, t]) => ((x + r) % 12) + t), ton = r + (md == 'minor' ? 'm' : ''), is = c => c && c[0] + c[1] == ton;
+      const fit = act.length ? act.filter(c => dia.includes(c[0] + c[1])).length / act.length : 0;
+      const tshare = act.length ? act.filter(is).length / act.length : 0;
+      const sc = fit + .5 * tshare + .15 * is(first) + .15 * is(last) + .2 * corr(pf.map((_, p) => pf[(p - r + 12) % 12]), prof);
+      if (sc > kb[0]) kb = [sc, r, md]
+    }
     // 드럼 → 박 + 세분 칸
     const quant = t => { let lo = 0, hi = nb - 1; if (t < bt[0] - .1) return null; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (bt[m] <= t) lo = m; else hi = m - 1 } let i = lo; const pl = i + 1 < nb ? bt[i + 1] - bt[i] : per; let s = Math.round((t - bt[i]) / pl * sub); if (s >= sub) { i++; s = 0 } return i < nb ? [i, s] : null };
     const peaks = (env, delta, wait, lev) => { const out = []; let last = -99; for (let f = 3; f < env.length - 3; f++) { let ok = true; for (let d = -3; d <= 3; d++) if (env[f + d] > env[f]) { ok = false; break } if (!ok || f - last < wait) continue; let m = 0, n = 0; for (let d = -10; d <= 10; d++) { const g = f + d; if (g >= 0 && g < env.length) { m += env[g]; n++ } } if (env[f] >= m / n + delta && (!lev || lev[f] >= .04)) { out.push(f); last = f } } return out };
@@ -226,6 +236,13 @@
       const g = notes.slice(i, j), vmax = Math.max(...g.map(x => x.v)), n = { ...g.filter(x => x.v >= .45 * vmax).sort((a, b) => a.m - b.m)[0] };
       const L = out[out.length - 1]; if (L && L.t + L.d > n.t) L.d = n.t - L.t;
       out.push(n); i = j
+    }
+    // 옥타브 튐 바로잡기 (앞뒤 음과 정확히 한 옥타브 차이면 앞뒤에 맞춤)
+    for (let i = 0; i < out.length; i++) {
+      const p = out[i - 1], q = out[i + 1], n = out[i];
+      if (p && q && p.m == q.m && Math.abs(n.m - p.m) == 12) n.m = p.m;
+      else if (!p && q && Math.abs(n.m - q.m) == 12) n.m = q.m;
+      else if (p && !q && Math.abs(n.m - p.m) == 12) n.m = p.m;
     }
     return out.filter(n => n.d >= .04).map(n => ({ t: +n.t.toFixed(3), d: +n.d.toFixed(3), m: n.m, v: +n.v.toFixed(2) }))
   }
