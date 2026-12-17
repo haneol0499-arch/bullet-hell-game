@@ -399,7 +399,7 @@ function barEvents(j,kind){const b=BARS[j],sub=MT().sub,g0=b[0]*sub,n=(b[1]-b[0]
  if(cur<n)nsplit(cur,n-cur,n).forEach(([p,v,d])=>ev.push({p,d,rest:1}));
  return ev.every(e=>e.rest)?[{p:0,d:'w',rest:1,whole:1}]:ev}
 const SCS={g:{dirty:true,bars:[]},b:{dirty:true,bars:[]}};
-const LAY={g:{clef:'treble',tb:122,lines:6,H:262,rest:'b/4',whole:'d/5',trest:'b/4'},b:{clef:'bass',tb:136,lines:4,H:240,rest:'d/3',whole:'f/3',trest:'b/4'}};
+const LAY={g:{clef:'treble',tb:122,lines:6,H:262,rest:'b/4',whole:'d/5',trest:'b/4'},b:{clef:'bass',tb:136,lines:4,H:240,rest:'d/3',whole:'f/3',trest:'d/5'}};
 function renderScore(kind){const box=$(kind=='g'?'scoreG':'scoreB'),S=SCS[kind],Ly=LAY[kind];S.dirty=false;S.bars=[];S.cur=null;S.lastJ=-1;if(!TAB)return;
  if(!VF){box.innerHTML='<div class="hint" style="padding:10px;color:#333">악보 라이브러리를 불러오지 못했어요. (lib/vexflow.js)</div>';return}
  box.innerHTML='';if(!box.clientWidth){S.dirty=true;return}
