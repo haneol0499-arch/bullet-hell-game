@@ -40,7 +40,10 @@ def fetch(url, headers):
     raise ValueError('곡이 너무 길어요 (약 10분 이하만 가능)')
 
 
-def via_ytdlp(vid):
+CLIENTS = [None, ['tv_simply'], ['tv'], ['web_embedded'], ['android_vr'], ['mweb'], ['web_safari'], ['ios']]
+
+
+def extract(vid, client):
     import yt_dlp
     js = {}
     try:
@@ -48,16 +51,33 @@ def via_ytdlp(vid):
         js = {'deno': {'path': deno.find_deno_bin()}}
     except Exception:
         pass
-    opts = {'js_runtimes': js, 'remote_components': ['ejs:github'],'quiet': True, 'no_warnings': True, 'skip_download': True, 'noplaylist': True, 'cachedir': False,
-}
+    opts = {'js_runtimes': js, 'remote_components': ['ejs:github'],
+            'quiet': True, 'no_warnings': True, 'skip_download': True, 'noplaylist': True, 'cachedir': False}
+    if client:
+        opts['extractor_args'] = {'youtube': {'player_client': client}}
     with yt_dlp.YoutubeDL(opts) as y:
         info = y.extract_info('https://www.youtube.com/watch?v=' + vid, download=False)
     f = pick(info.get('formats') or [])
     if not f:
         raise ValueError('오디오 형식을 찾지 못했어요')
-    hd = dict(f.get('http_headers') or {}); hd.setdefault('User-Agent', UA)
-    ext = f.get('ext') or 'm4a'
-    return fetch(f['url'], hd), ('audio/mp4' if ext in ('m4a', 'mp4') else 'audio/webm'), info.get('title') or vid, info.get('duration') or 0
+    return info, f
+
+
+def via_ytdlp(vid, log=None):
+    err = None
+    for c in CLIENTS:              # 유튜브가 서버 IP를 막으면 접속 방식(client)을 바꿔 가며 다시 시도
+        try:
+            info, f = extract(vid, c)
+            hd = dict(f.get('http_headers') or {}); hd.setdefault('User-Agent', UA)
+            ext = f.get('ext') or 'm4a'
+            data = fetch(f['url'], hd)
+            if log is not None: log.append([c, 'ok', f.get('format_id')])
+            return data, ('audio/mp4' if ext in ('m4a', 'mp4') else 'audio/webm'), info.get('title') or vid, info.get('duration') or 0
+        except Exception as e:
+            err = e
+            if log is not None: log.append([c, str(e).split('\n')[0][:160]])
+            if '너무 길' in str(e): raise
+    raise err
 
 
 class handler(BaseHTTPRequestHandler):
@@ -75,6 +95,11 @@ class handler(BaseHTTPRequestHandler):
         vid = vid_of((q.get('url') or [''])[0])
         if not vid:
             return self._send(400, json.dumps({'error': '유튜브 주소가 아니에요'}, ensure_ascii=False).encode(), 'application/json; charset=utf-8')
+        if q.get('debug'):
+            log = []
+            try: via_ytdlp(vid, log)
+            except Exception: pass
+            return self._send(200, json.dumps(log, ensure_ascii=False).encode(), 'application/json; charset=utf-8')
         try:
             data, ctype, title, dur = via_ytdlp(vid)
         except Exception as e:
