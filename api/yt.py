@@ -1,7 +1,7 @@
 # 유튜브 주소 -> 오디오 바이트 (브라우저 분석 모드용). 응답 한도(4.5MB) 안에 들어오는 저음질 오디오를 골라서 그대로 넘겨준다.
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
-import json, re, urllib.request
+import json, os, re, urllib.request
 
 LIMIT = 4_300_000
 PREF = ['139', '249', '250', '599', '600', '140', '251']   # 작은 오디오 itag 우선
@@ -53,6 +53,11 @@ def extract(vid, client):
         pass
     opts = {'js_runtimes': js, 'remote_components': ['ejs:github'],
             'quiet': True, 'no_warnings': True, 'skip_download': True, 'noplaylist': True, 'cachedir': False}
+    ck = os.environ.get('YT_COOKIES')   # 선택: Vercel 환경변수에 넣은 유튜브 쿠키(Netscape 형식)
+    if ck:
+        with open('/tmp/yt_cookies.txt', 'w', encoding='utf-8') as fp:
+            fp.write(ck.replace('\\n', '\n'))
+        opts['cookiefile'] = '/tmp/yt_cookies.txt'
     if client:
         opts['extractor_args'] = {'youtube': {'player_client': client}}
     with yt_dlp.YoutubeDL(opts) as y:
@@ -104,6 +109,10 @@ class handler(BaseHTTPRequestHandler):
             data, ctype, title, dur = via_ytdlp(vid)
         except Exception as e:
             msg = str(e).split('\n')[0][:300]
+            if 'not a bot' in msg or 'Sign in' in msg:
+                msg = '유튜브가 이 사이트 서버의 접속을 막았어요(로봇 확인). 음악 파일을 직접 올리거나 PC판을 써 주세요.'
+            elif 'unavailable' in msg.lower() or 'private' in msg.lower():
+                msg = '볼 수 없는 영상이에요(비공개·삭제·지역 제한).'
             return self._send(502, json.dumps({'error': msg}, ensure_ascii=False).encode(), 'application/json; charset=utf-8')
         from urllib.parse import quote
         self._send(200, data, ctype, {'X-Title': quote(title), 'X-Video-Id': vid, 'X-Duration': str(dur)})
