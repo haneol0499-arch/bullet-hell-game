@@ -133,18 +133,26 @@ async function recent(){try{const l=await api('/api/jobs');$('srv').textContent=
  catch(e){$('srv').innerHTML='<span class="err">분석 서버에 연결할 수 없어요. 폴더의 <b>start.bat</b>을 실행한 뒤 http://127.0.0.1:8765 로 열어 주세요.</span>'}}
 async function del(id){if(!confirm('이 분석 결과를 지울까요?'))return;await api('/api/jobs/'+id,{method:'DELETE'});recent()}
 async function submit(fd){try{const {id}=await api('/api/jobs',{method:'POST',body:fd});watch(id)}catch(e){status('<span class="err">'+esc(e.message)+'</span>',0)}}
-$('go').onclick=()=>{const u=$('url').value.trim();if(!u)return;const fd=new FormData();fd.append('url',u);submit(fd)};
+$('go').onclick=()=>{const u=$('url').value.trim();if(!u)return;if(LOCAL){runYT(u);return}const fd=new FormData();fd.append('url',u);submit(fd)};
 $('url').onkeydown=e=>{if(e.key=='Enter')$('go').click()};
 $('fb').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value='';if(LOCAL){runLocal(f);return}const fd=new FormData();fd.append('file',f);submit(fd)};
 // ---- 서버가 없으면(예: Vercel) 브라우저 전용 모드: 이 기기에서 직접 분석
 let LOCAL=false;
 async function detectMode(){try{const r=await fetch('/api/jobs',{cache:'no-store'});if(!r.ok||!(r.headers.get('content-type')||'').includes('json'))throw 0;LOCAL=false;recent();if(location.hash.length>1)watch(location.hash.slice(1))}
- catch(e){LOCAL=true;$('url').hidden=true;$('go').hidden=true;$('fb').textContent='📁 음악 파일 올리기';$('fb').classList.remove('sec');
-  $('srv').innerHTML='🌐 <b>브라우저 분석 모드</b> — 음악 파일(mp3·m4a·wav 등)을 올리면 이 기기에서 바로 분석해요. 파일은 어디에도 업로드되지 않아요.<br>※ 악기 분리(드럼·베이스 따로 듣기)와 유튜브 주소 분석은 PC 서버 모드에서만 돼요.'}}
+ catch(e){LOCAL=true;$('url').placeholder='유튜브 주소를 붙여 넣거나 오른쪽에서 음악 파일을 고르세요';$('fb').textContent='📁 음악 파일';
+  $('srv').innerHTML='🌐 <b>브라우저 분석 모드</b> — 유튜브 주소나 음악 파일(mp3·m4a·wav 등)을 넣으면 이 기기에서 바로 분석해요.<br>※ 악기 분리(드럼·베이스 따로 듣기)는 PC 서버 모드에서만 돼요. 유튜브는 약 10분 이하 곡만 돼요.'}}
+let LMETA=null;
+async function runYT(u){if(localBusy)return;$('go').disabled=true;status('유튜브에서 소리 받는 중…',.03);
+ try{const r=await fetch('/api/yt?url='+encodeURIComponent(u));
+  if(!r.ok){let m='HTTP '+r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}
+  const b=await r.blob(),title=decodeURIComponent(r.headers.get('X-Title')||'YouTube');
+  LMETA={title,youtube:r.headers.get('X-Video-Id'),url:u};
+  await runLocal(new File([b],title+(b.type.includes('webm')?'.webm':'.m4a'),{type:b.type}),null,LMETA)}
+ catch(e){status('<span class="err">유튜브 불러오기 실패: '+esc(e.message||e)+'</span>',0)}finally{$('go').disabled=false}}
 let localBusy=false;
-async function runLocal(file,force){if(localBusy)return;localBusy=true;$('fb').disabled=true;
- try{const res=await LocalAnalyze(file,{force,onProgress:(m,p)=>status(esc(m)+' '+Math.round(p*100)+'%',p)});status('✔ 분석 완료',1);await open(res)}
+async function runLocal(file,force,meta){if(localBusy)return;localBusy=true;$('fb').disabled=true;if(file)LMETA=meta||null;
+ try{const res=await LocalAnalyze(file,{force,onProgress:(m,p)=>status(esc(m)+' '+Math.round(p*100)+'%',p)});if(LMETA)Object.assign(res,LMETA);status('✔ 분석 완료',1);await open(res)}
  catch(e){console.error(e);status('<span class="err">분석 실패: '+esc(e.message||e)+'</span>',0)}finally{localBusy=false;$('fb').disabled=false}}
 function status(h,p){$('stBox').hidden=false;$('st').innerHTML=h;$('pg').style.width=(p*100)+'%'}
 async function watch(id){JOB=id;
